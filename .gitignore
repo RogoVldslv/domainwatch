@@ -1,0 +1,16 @@
+/domainwatch
+/domainwatch.exe
+/bin/
+
+*.test
+*.out
+coverage/
+coverage.txt
+
+.env
+.env.*
+!.env.example
+
+.idea/
+.vscode/
+.DS_Store
