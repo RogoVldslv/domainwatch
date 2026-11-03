@@ -14,3 +14,4 @@ coverage.txt
 .idea/
 .vscode/
 .DS_Store
+/docs/

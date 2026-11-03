@@ -23,6 +23,11 @@ func TestNormalizeDomain(t *testing.T) {
 			want:  "xn--e1afmkfd.xn--p1ai",
 		},
 		{
+			name:  "accepts punycode domain",
+			input: "xn--e1afmkfd.xn--p1ai",
+			want:  "xn--e1afmkfd.xn--p1ai",
+		},
+		{
 			name:  "accepts Unicode dot inside domain",
 			input: "example。com",
 			want:  "example.com",
@@ -48,6 +53,16 @@ func TestNormalizeDomain(t *testing.T) {
 			wantErr: true,
 		},
 		{
+			name:    "rejects two Unicode trailing dots",
+			input:   "example.com。。",
+			wantErr: true,
+		},
+		{
+			name:    "rejects leading dot",
+			input:   ".example.com",
+			wantErr: true,
+		},
+		{
 			name:    "rejects leading hyphen",
 			input:   "-site.com",
 			wantErr: true,
@@ -70,6 +85,26 @@ func TestNormalizeDomain(t *testing.T) {
 		{
 			name:    "rejects URL",
 			input:   "https://example.com/path",
+			wantErr: true,
+		},
+		{
+			name:    "rejects path",
+			input:   "example.com/path",
+			wantErr: true,
+		},
+		{
+			name:    "rejects user information",
+			input:   "user@example.com",
+			wantErr: true,
+		},
+		{
+			name:    "rejects wildcard",
+			input:   "*.example.com",
+			wantErr: true,
+		},
+		{
+			name:    "rejects whitespace inside domain",
+			input:   "example .com",
 			wantErr: true,
 		},
 		{
