@@ -12,13 +12,12 @@ import (
 )
 
 // Checker выдаёт одинаковые исходы и задержки для одних и тех же seed и seq
-// Его можно вызывать из нескольких горутин: общего генератора случайных чисел нет
 type Checker struct {
 	seed     uint64
 	maxDelay time.Duration
 }
 
-// New задаёт максимальную задержку. Ноль отключает ожидание.
+// New задаёт максимальную задержку
 func New(seed uint64, maxDelay time.Duration) (*Checker, error) {
 	if maxDelay < 0 {
 		return nil, errors.New("simulated: maximum delay must not be negative")
@@ -54,7 +53,12 @@ func (c *Checker) result(target domain.Target) (domain.Measurement, time.Duratio
 		domain.DNSError, domain.ConnectError, domain.TLSError, domain.Timeout,
 		domain.PolicyDenied,
 	}
-	result := domain.Measurement{Domain: target.Domain, Seq: target.Seq, Outcome: outcomes[int(digest[0])%len(outcomes)]}
+	result := domain.Measurement{
+		Domain:  target.Domain,
+		Seq:     target.Seq,
+		JobID:   target.JobID,
+		Outcome: outcomes[int(digest[0])%len(outcomes)],
+	}
 	if result.Outcome == domain.ResponseReceived {
 		statuses := [...]int{200, 301, 403, 451, 500}
 		result.HTTPStatus = statuses[int(digest[1])%len(statuses)]

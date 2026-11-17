@@ -42,8 +42,8 @@ func TestCheckRejectsMixedDNSWithoutDial(t *testing.T) {
 	dialed := false
 	d := dialerFunc(func(context.Context, string, string) (net.Conn, error) { dialed = true; return nil, nil })
 	c := newChecker(r, d)
-	got, err := c.Check(context.Background(), domain.Target{Domain: "example.com"})
-	if err != nil || got.Outcome != domain.PolicyDenied || dialed {
+	got, err := c.Check(context.Background(), domain.Target{Domain: "example.com", JobID: 42})
+	if err != nil || got.Outcome != domain.PolicyDenied || got.JobID != 42 || dialed {
 		t.Fatalf("got %+v, error %v, dialed %v", got, err, dialed)
 	}
 }

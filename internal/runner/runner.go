@@ -27,9 +27,13 @@ type checkResult struct {
 	err         error
 }
 
-func (p *Pool) Run(ctx context.Context, targets <-chan domain.Target, check func(context.Context, domain.Target) (domain.Measurement, error), consume func(context.Context, domain.Measurement) error) error {
-	if targets == nil || check == nil || consume == nil {
-		return fmt.Errorf("runner: targets, checker and consumer are required")
+func (p *Pool) Run(ctx context.Context,
+	targets <-chan domain.Target,
+	output chan<- domain.Measurement,
+	check func(context.Context, domain.Target) (domain.Measurement, error),
+) error {
+	if targets == nil || check == nil || output == nil {
+		return fmt.Errorf("runner: targets and checker are required")
 	}
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -86,8 +90,11 @@ receive:
 				runErr = fmt.Errorf("runner: check seq %d: %w", result.seq, result.err)
 				break receive
 			}
-			if err := consume(ctx, result.measurement); err != nil {
-				runErr = fmt.Errorf("runner: consume seq %d: %w", result.seq, err)
+
+			select {
+			case output <- result.measurement:
+			case <-ctx.Done():
+				runErr = ctx.Err()
 				break receive
 			}
 		}

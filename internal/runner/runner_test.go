@@ -10,7 +10,7 @@ import (
 	"domainwatch/internal/domain"
 )
 
-func TestPoolStreamResultsAndLimit(t *testing.T) {
+func TestPoolChecksTargetsAndLimitsConcurrency(t *testing.T) {
 	pool, err := New(2, time.Millisecond)
 	if err != nil {
 		t.Fatal(err)
@@ -26,6 +26,7 @@ func TestPoolStreamResultsAndLimit(t *testing.T) {
 	active, maxActive := 0, 0
 	entered := make(chan struct{}, 2)
 	release := make(chan struct{})
+	seen := map[int64]int{}
 	check := func(ctx context.Context, target domain.Target) (domain.Measurement, error) {
 		mu.Lock()
 		active++
@@ -44,21 +45,14 @@ func TestPoolStreamResultsAndLimit(t *testing.T) {
 			return domain.Measurement{}, ctx.Err()
 		}
 		mu.Lock()
+		seen[target.Seq]++
 		active--
 		mu.Unlock()
 		return domain.Measurement{Seq: target.Seq}, nil
 	}
-	seen := map[int64]bool{}
+	output := make(chan domain.Measurement, 3)
 	done := make(chan error, 1)
-	go func() {
-		done <- pool.Run(ctx, targets, check, func(_ context.Context, m domain.Measurement) error {
-			if seen[m.Seq] {
-				return errors.New("duplicate")
-			}
-			seen[m.Seq] = true
-			return nil
-		})
-	}()
+	go func() { done <- pool.Run(ctx, targets, output, check) }()
 	for i := 0; i < 2; i++ {
 		select {
 		case <-entered:
@@ -75,7 +69,15 @@ func TestPoolStreamResultsAndLimit(t *testing.T) {
 	if err := <-done; err != nil {
 		t.Fatal(err)
 	}
-	if len(seen) != 3 || !seen[1] || !seen[2] || !seen[3] {
+	got := map[int64]bool{}
+	for len(output) > 0 {
+		m := <-output
+		got[m.Seq] = true
+	}
+	if len(got) != 3 || !got[1] || !got[2] || !got[3] {
+		t.Fatalf("output = %v", got)
+	}
+	if len(seen) != 3 || seen[1] != 1 || seen[2] != 1 || seen[3] != 1 {
 		t.Fatalf("results = %v", seen)
 	}
 	if maxActive != 2 {
@@ -83,32 +85,17 @@ func TestPoolStreamResultsAndLimit(t *testing.T) {
 	}
 }
 
-func TestPoolReturnsConsumerAndCheckerErrors(t *testing.T) {
-	for _, kind := range []string{"check", "consume"} {
-		t.Run(kind, func(t *testing.T) {
-			p, _ := New(2, time.Millisecond)
-			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-			defer cancel()
-			targets := make(chan domain.Target, 1)
-			targets <- domain.Target{Seq: 7}
-			close(targets)
-			want := errors.New(kind + " failure")
-			check := func(context.Context, domain.Target) (domain.Measurement, error) {
-				if kind == "check" {
-					return domain.Measurement{}, want
-				}
-				return domain.Measurement{Seq: 7}, nil
-			}
-			consume := func(context.Context, domain.Measurement) error {
-				if kind == "consume" {
-					return want
-				}
-				return nil
-			}
-			if err := p.Run(ctx, targets, check, consume); !errors.Is(err, want) {
-				t.Fatalf("error = %v", err)
-			}
-		})
+func TestPoolReturnsCheckerError(t *testing.T) {
+	p, _ := New(2, time.Millisecond)
+	targets := make(chan domain.Target, 1)
+	targets <- domain.Target{Seq: 7}
+	close(targets)
+	want := errors.New("check failure")
+	err := p.Run(context.Background(), targets, make(chan domain.Measurement, 1), func(context.Context, domain.Target) (domain.Measurement, error) {
+		return domain.Measurement{}, want
+	})
+	if !errors.Is(err, want) {
+		t.Fatalf("error = %v", err)
 	}
 }
 
@@ -118,7 +105,7 @@ func TestPoolCancellationWhileWaitingForInput(t *testing.T) {
 	targets := make(chan domain.Target)
 	done := make(chan error, 1)
 	go func() {
-		done <- p.Run(ctx, targets, func(context.Context, domain.Target) (domain.Measurement, error) { return domain.Measurement{}, nil }, func(context.Context, domain.Measurement) error { return nil })
+		done <- p.Run(ctx, targets, make(chan domain.Measurement, 1), func(context.Context, domain.Target) (domain.Measurement, error) { return domain.Measurement{}, nil })
 	}()
 	cancel()
 	select {
@@ -131,32 +118,26 @@ func TestPoolCancellationWhileWaitingForInput(t *testing.T) {
 	}
 }
 
-func TestPoolCancellationWhileConsumerIsBlocked(t *testing.T) {
+func TestPoolCancellationWhileCheckIsBlocked(t *testing.T) {
 	p, _ := New(2, time.Millisecond)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	targets := make(chan domain.Target, 6)
-	for i := int64(0); i < 6; i++ {
-		targets <- domain.Target{Seq: i}
-	}
+	targets := make(chan domain.Target, 1)
+	targets <- domain.Target{Seq: 1}
 	close(targets)
-	consumerStarted := make(chan struct{})
+	started := make(chan struct{})
 	done := make(chan error, 1)
 	go func() {
-		done <- p.Run(ctx, targets,
-			func(_ context.Context, target domain.Target) (domain.Measurement, error) {
-				return domain.Measurement{Seq: target.Seq}, nil
-			},
-			func(ctx context.Context, _ domain.Measurement) error {
-				close(consumerStarted)
-				<-ctx.Done()
-				return ctx.Err()
-			})
+		done <- p.Run(ctx, targets, make(chan domain.Measurement, 1), func(ctx context.Context, _ domain.Target) (domain.Measurement, error) {
+			close(started)
+			<-ctx.Done()
+			return domain.Measurement{}, ctx.Err()
+		})
 	}()
 	select {
-	case <-consumerStarted:
+	case <-started:
 	case <-time.After(3 * time.Second):
-		t.Fatal("consumer did not start")
+		t.Fatal("check did not start")
 	}
 	cancel()
 	select {
@@ -166,5 +147,37 @@ func TestPoolCancellationWhileConsumerIsBlocked(t *testing.T) {
 		}
 	case <-time.After(3 * time.Second):
 		t.Fatal("pool did not stop after cancellation")
+	}
+}
+
+func TestPoolCancellationWhileOutputBlocked(t *testing.T) {
+	p, _ := New(1, time.Millisecond)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	targets := make(chan domain.Target, 1)
+	targets <- domain.Target{Seq: 1}
+	close(targets)
+	checked := make(chan struct{})
+	output := make(chan domain.Measurement)
+	done := make(chan error, 1)
+	go func() {
+		done <- p.Run(ctx, targets, output, func(context.Context, domain.Target) (domain.Measurement, error) {
+			close(checked)
+			return domain.Measurement{Seq: 1}, nil
+		})
+	}()
+	select {
+	case <-checked:
+	case <-time.After(3 * time.Second):
+		t.Fatal("check did not start")
+	}
+	cancel()
+	select {
+	case err := <-done:
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("error = %v", err)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("runner did not stop")
 	}
 }

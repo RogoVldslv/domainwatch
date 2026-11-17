@@ -20,11 +20,14 @@ func TestRepeatableOutcomesAndDelays(t *testing.T) {
 		t.Fatal(err)
 	}
 	for seq := int64(0); seq < 100; seq++ {
-		target := domain.Target{Domain: "example.com", Seq: seq}
+		target := domain.Target{Domain: "example.com", Seq: seq, JobID: 42}
 		got, delay := first.result(target)
 		want, wantDelay := second.result(target)
 		if got != want || delay != wantDelay || got.Duration != delay || delay < 0 || delay > time.Second {
 			t.Fatalf("seq %d: got %+v %v, want %+v %v", seq, got, delay, want, wantDelay)
+		}
+		if got.JobID != target.JobID {
+			t.Fatalf("seq %d: JobID = %d, want %d", seq, got.JobID, target.JobID)
 		}
 		if got.Outcome != domain.ResponseReceived && got.HTTPStatus != 0 {
 			t.Fatalf("seq %d: non-HTTP outcome has status %d", seq, got.HTTPStatus)

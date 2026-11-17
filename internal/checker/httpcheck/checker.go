@@ -77,7 +77,7 @@ func (c *Checker) Check(ctx context.Context, target domain.Target) (measurement 
 		return domain.Measurement{}, err
 	}
 	started := time.Now()
-	measurement = domain.Measurement{Domain: target.Domain, Seq: target.Seq, StartedAt: started}
+	measurement = domain.Measurement{Domain: target.Domain, Seq: target.Seq, JobID: target.JobID, StartedAt: started}
 	defer func() { measurement.Duration = time.Since(started) }()
 	checkCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()

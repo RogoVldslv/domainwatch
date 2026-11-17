@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"fmt"
 	"log"
 	"time"
 
@@ -11,6 +10,19 @@ import (
 	"domainwatch/internal/runner"
 	"domainwatch/internal/service"
 )
+
+type targetSource []string
+
+func (s targetSource) ReadTargets(ctx context.Context, output chan<- domain.Target) error {
+	for i, name := range s {
+		select {
+		case output <- domain.Target{Domain: name, Seq: int64(i + 1)}:
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
+	return nil
+}
 
 func main() {
 	checker, err := simulated.New(42, 0)
@@ -21,20 +33,22 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	targets := make(chan domain.Target, 2)
-	targets <- domain.Target{Domain: "example.com", Seq: 1}
-	targets <- domain.Target{Domain: "example.org", Seq: 2}
-	close(targets)
-
-	err = service.New(checker).CheckStream(context.Background(), targets, pool, func(_ context.Context, result domain.Measurement) error {
-		fmt.Printf("%d %s: %s", result.Seq, result.Domain, result.Outcome)
-		if result.HTTPStatus != 0 {
-			fmt.Printf(" (HTTP %d)", result.HTTPStatus)
-		}
-		fmt.Println()
-		return nil
-	})
+	storage := NewStorage()
+	svc := service.New(checker, storage, pool)
+	defer svc.Close(context.Background())
+	jobID, err := svc.StartJob(context.Background(), targetSource{"example.com", "example.org"})
 	if err != nil {
 		log.Fatal(err)
+	}
+	for {
+		job, err := storage.GetJob(context.Background(), jobID)
+		if err != nil {
+			log.Fatal(err)
+		}
+		if job.Status == domain.JobCompleted || job.Status == domain.JobFailed || job.Status == domain.JobCanceled {
+			log.Printf("job %d: %s", jobID, job.Status)
+			return
+		}
+		time.Sleep(100 * time.Millisecond)
 	}
 }
