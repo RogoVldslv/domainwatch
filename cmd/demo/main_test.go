@@ -30,7 +30,7 @@ func TestStorageCreateAndGetJobs(t *testing.T) {
 			t.Fatalf("unexpected job: %+v", got)
 		}
 	}
-	if _, err := storage.GetJob(context.Background(), second.ID+1); !errors.Is(err, ErrJobNotFound) {
+	if _, err := storage.GetJob(context.Background(), second.ID+1); !errors.Is(err, domain.ErrJobNotFound) {
 		t.Fatalf("missing job error = %v", err)
 	}
 }
@@ -55,7 +55,7 @@ func TestStorageUpdateStatus(t *testing.T) {
 	if err := storage.UpdateStatus(ctx, job.ID, domain.JobQueued, domain.JobCompleted); !errors.Is(err, ErrInvalidJobTransition) {
 		t.Fatalf("invalid transition error = %v", err)
 	}
-	if err := storage.UpdateStatus(ctx, job.ID+1, domain.JobUploading, domain.JobQueued); !errors.Is(err, ErrJobNotFound) {
+	if err := storage.UpdateStatus(ctx, job.ID+1, domain.JobUploading, domain.JobQueued); !errors.Is(err, domain.ErrJobNotFound) {
 		t.Fatalf("missing job error = %v", err)
 	}
 	got, err = storage.GetJob(ctx, job.ID)
@@ -104,7 +104,7 @@ func TestCompleteJob(t *testing.T) {
 	if err := storage.CompleteJob(ctx, job.ID); !errors.Is(err, ErrJobStatusConflict) {
 		t.Fatalf("wrong status error: %v", err)
 	}
-	if err := storage.CompleteJob(ctx, job.ID+1); !errors.Is(err, ErrJobNotFound) {
+	if err := storage.CompleteJob(ctx, job.ID+1); !errors.Is(err, domain.ErrJobNotFound) {
 		t.Fatalf("missing job error: %v", err)
 	}
 	job.Status = domain.JobRunning

@@ -133,7 +133,7 @@ func TestPostgresFailedBatchRollsBack(t *testing.T) {
 	if err != nil || job.Processed != 0 {
 		t.Fatalf("job = %+v, error = %v", job, err)
 	}
-	if _, err := s.GetMeasurement(ctx, 1, job.ID); !errors.Is(err, ErrMeasurementNotFound) {
+	if _, err := s.GetMeasurement(ctx, 1, job.ID); !errors.Is(err, domain.ErrMeasurementNotFound) {
 		t.Fatalf("measurement error = %v", err)
 	}
 }
@@ -196,7 +196,7 @@ func TestPostgresCanceledJobRejectsLateMeasurements(t *testing.T) {
 	if err != nil || got.Status != domain.JobCanceled || got.Processed != 0 || got.ErrorReason != "canceled" {
 		t.Fatalf("job = %+v, error = %v", got, err)
 	}
-	if _, err := s.GetMeasurement(ctx, 1, job.ID); !errors.Is(err, ErrMeasurementNotFound) {
+	if _, err := s.GetMeasurement(ctx, 1, job.ID); !errors.Is(err, domain.ErrMeasurementNotFound) {
 		t.Fatalf("measurement error = %v", err)
 	}
 }
@@ -489,7 +489,7 @@ func TestPostgresMeasurementPages(t *testing.T) {
 	if err != nil || len(page) != 0 {
 		t.Fatalf("page = %+v error = %v", page, err)
 	}
-	if _, err := storage.GetMeasurements(ctx, other.ID+1, 0, 2); !errors.Is(err, ErrJobNotFound) {
+	if _, err := storage.GetMeasurements(ctx, other.ID+1, 0, 2); !errors.Is(err, domain.ErrJobNotFound) {
 		t.Fatalf("missing job: %v", err)
 	}
 	for _, args := range []struct {

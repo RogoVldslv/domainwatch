@@ -1,7 +1,6 @@
 package domain
 
 import (
-	"errors"
 	"net/netip"
 	"time"
 )
@@ -27,8 +26,6 @@ type Target struct {
 
 const MaxTargetPageSize = 1000
 const MaxMeasurementPageSize = 1000
-
-var ErrResultsNotReady = errors.New("job has not finished")
 
 type Measurement struct {
 	Domain     string

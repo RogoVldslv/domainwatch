@@ -88,7 +88,7 @@ func (s *Service) importTargets(ctx context.Context, jobID int64, targets <-chan
 			target.JobID = jobID
 			normalized, err := domain.NormalizeDomain(target.Domain)
 			if err != nil {
-				return fmt.Errorf("import targets: invalid domain at seq %d: %w", target.Seq, err)
+				return fmt.Errorf("import targets: %w at seq %d: %w", domain.ErrInvalidDomain, target.Seq, err)
 			}
 			target.Domain = normalized
 			batch = append(batch, target)

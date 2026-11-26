@@ -17,4 +17,5 @@ type Storage interface {
 	UpdateStatus(ctx context.Context, jobID int64, from, to domain.JobStatus) error
 	CompleteJob(ctx context.Context, jobID int64) error
 	FinishJob(ctx context.Context, jobID int64, from, to domain.JobStatus, reason string) error
+	Ping(ctx context.Context) error
 }

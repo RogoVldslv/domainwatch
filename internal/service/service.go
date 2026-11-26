@@ -6,23 +6,24 @@ import (
 	"fmt"
 	"log/slog"
 	"sync"
+	"time"
 
 	"domainwatch/internal/domain"
 )
 
 type Service struct {
-	checker  Checker
-	storage  Storage
-	runner   Runner
-	ctx      context.Context
-	cancel   context.CancelFunc
-	mu       sync.Mutex
-	stopping bool
-	wg       sync.WaitGroup
-	done     chan struct{}
+	checker    Checker
+	storage    Storage
+	runner     Runner
+	ctx        context.Context
+	cancel     context.CancelFunc
+	mu         sync.Mutex
+	stopping   bool
+	wg         sync.WaitGroup
+	done       chan struct{}
+	jobCancels map[int64]context.CancelFunc
 }
 
-// GetMeasurements возвращает страницу результатов завершённого job
 func (s *Service) GetMeasurements(ctx context.Context, jobID, afterSeq int64, limit int) ([]domain.Measurement, error) {
 	if s.storage == nil {
 		return nil, errors.New("get measurements: storage is required")
@@ -32,7 +33,7 @@ func (s *Service) GetMeasurements(ctx context.Context, jobID, afterSeq int64, li
 
 func New(checker Checker, storage Storage, runner Runner) *Service {
 	ctx, cancel := context.WithCancel(context.Background())
-	return &Service{checker: checker, storage: storage, runner: runner, ctx: ctx, cancel: cancel, done: make(chan struct{})}
+	return &Service{checker: checker, storage: storage, runner: runner, ctx: ctx, cancel: cancel, done: make(chan struct{}), jobCancels: make(map[int64]context.CancelFunc)}
 }
 
 // StartJob создаёт job импортирует цели и запускает проверку в фоне при ошибке после создания возвращает id job вместе с ошибкой
@@ -65,12 +66,30 @@ func (s *Service) StartJob(ctx context.Context, source TargetSource) (int64, err
 		return job.ID, err
 	}
 	started = true
+
+	jobCtx, cancelJob := context.WithCancel(s.ctx)
+
+	s.mu.Lock()
+	s.jobCancels[job.ID] = cancelJob
+	s.mu.Unlock()
+
 	go func() {
 		defer s.wg.Done()
-		if err := s.runStoredJob(s.ctx, job.ID, s.runner); err != nil {
+
+		defer func() {
+			s.mu.Lock()
+			delete(s.jobCancels, job.ID)
+			s.mu.Unlock()
+
+			cancelJob()
+		}()
+
+		if err := s.runStoredJob(jobCtx, job.ID, s.runner); err != nil {
 			slog.Error("job execution failed", "job_id", job.ID, "error", err)
 		}
+
 	}()
+
 	return job.ID, nil
 }
 
@@ -89,4 +108,57 @@ func (s *Service) Close(ctx context.Context) error {
 	case <-ctx.Done():
 		return ctx.Err()
 	}
+}
+
+func (s *Service) GetJob(ctx context.Context, jobID int64) (domain.Job, error) {
+	job, err := s.storage.GetJob(ctx, jobID)
+	if err != nil {
+		return domain.Job{}, err
+	}
+	return job, nil
+}
+
+func (s *Service) CancelJob(ctx context.Context, jobID int64) error {
+	s.mu.Lock()
+	cancelFunc, ok := s.jobCancels[jobID]
+	s.mu.Unlock()
+
+	if ok {
+		cancelFunc()
+		return nil
+	}
+
+	job, err := s.storage.GetJob(ctx, jobID)
+	if err != nil {
+		return err
+	}
+
+	if job.Status == domain.JobCanceled {
+		return nil
+	}
+	return domain.ErrJobNotCancelable
+}
+
+func (s *Service) Ready(ctx context.Context) error {
+	s.mu.Lock()
+	stopping := s.stopping
+	s.mu.Unlock()
+	if stopping {
+		return errors.New("service is stopping")
+	}
+	if s.storage == nil {
+		return errors.New("storage is required")
+	}
+	pingCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	if err := s.storage.Ping(pingCtx); err != nil {
+		return fmt.Errorf("storage is not ready: %w", err)
+	}
+	s.mu.Lock()
+	stopping = s.stopping
+	s.mu.Unlock()
+	if stopping {
+		return errors.New("service is stopping")
+	}
+	return nil
 }

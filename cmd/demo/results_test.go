@@ -72,7 +72,7 @@ func TestMeasurementPagesValidation(t *testing.T) {
 	if _, err := storage.GetMeasurements(ctx, job.ID, 0, 1); !errors.Is(err, domain.ErrResultsNotReady) {
 		t.Fatalf("uploading: %v", err)
 	}
-	if _, err := storage.GetMeasurements(ctx, job.ID+1, 0, 1); !errors.Is(err, ErrJobNotFound) {
+	if _, err := storage.GetMeasurements(ctx, job.ID+1, 0, 1); !errors.Is(err, domain.ErrJobNotFound) {
 		t.Fatalf("missing job: %v", err)
 	}
 	if err := storage.FinishImport(ctx, job.ID); err != nil {

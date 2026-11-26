@@ -26,6 +26,57 @@ func (c waitingChecker) Check(ctx context.Context, _ domain.Target) (domain.Meas
 	return domain.Measurement{}, ctx.Err()
 }
 
+type cancelTestChecker struct{ started chan int64 }
+
+func (c cancelTestChecker) Check(ctx context.Context, target domain.Target) (domain.Measurement, error) {
+	c.started <- target.JobID
+	<-ctx.Done()
+	return domain.Measurement{}, ctx.Err()
+}
+
+func TestCancelJobStopsOnlyRequestedJob(t *testing.T) {
+	storage := NewStorage()
+	pool, err := runner.New(1, time.Millisecond)
+	if err != nil {
+		t.Fatal(err)
+	}
+	started := make(chan int64, 2)
+	svc := service.New(cancelTestChecker{started}, storage, pool)
+	defer svc.Close(context.Background())
+	first, err := svc.StartJob(context.Background(), targetSource{"example.com"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := svc.StartJob(context.Background(), targetSource{"example.org"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 2; i++ {
+		select {
+		case <-started:
+		case <-time.After(3 * time.Second):
+			t.Fatal("checker did not start")
+		}
+	}
+	if err := svc.CancelJob(context.Background(), first); err != nil {
+		t.Fatal(err)
+	}
+	job := waitJob(t, storage, first, domain.JobCanceled)
+	if job.ErrorReason != "canceled" {
+		t.Fatalf("job = %+v", job)
+	}
+	other, err := storage.GetJob(context.Background(), second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if other.Status != domain.JobRunning {
+		t.Fatalf("other job status = %s, want running", other.Status)
+	}
+	if err := svc.CancelJob(context.Background(), first); err != nil {
+		t.Fatalf("repeat cancellation: %v", err)
+	}
+}
+
 func waitJob(t *testing.T, storage *Storage, id int64, status domain.JobStatus) domain.Job {
 	t.Helper()
 	deadline := time.After(3 * time.Second)

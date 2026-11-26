@@ -12,7 +12,6 @@ import (
 )
 
 var ErrNotFound = errors.New("measurement not found")
-var ErrJobNotFound = errors.New("job not found")
 var ErrJobStatusConflict = errors.New("job status conflict")
 var ErrInvalidJobTransition = errors.New("invalid job transition")
 var ErrJobIncomplete = errors.New("job has unprocessed targets")
@@ -33,6 +32,10 @@ func NewStorage() *Storage {
 	}
 }
 
+func (s *Storage) Ping(ctx context.Context) error {
+	return ctx.Err()
+}
+
 func (s *Storage) SaveBatchTargets(ctx context.Context, batch []domain.Target) error {
 	if err := ctx.Err(); err != nil {
 		return err
@@ -45,7 +48,7 @@ func (s *Storage) SaveBatchTargets(ctx context.Context, batch []domain.Target) e
 	jobID := batch[0].JobID
 	job, ok := s.Jobs[jobID]
 	if !ok {
-		return ErrJobNotFound
+		return domain.ErrJobNotFound
 	}
 	if job.Status != domain.JobUploading {
 		return ErrJobStatusConflict
@@ -78,7 +81,7 @@ func (s *Storage) FinishImport(ctx context.Context, jobID int64) error {
 	defer s.mu.Unlock()
 	job, ok := s.Jobs[jobID]
 	if !ok {
-		return ErrJobNotFound
+		return domain.ErrJobNotFound
 	}
 	if job.Status != domain.JobUploading {
 		return ErrJobStatusConflict
@@ -135,7 +138,7 @@ func (s *Storage) SaveMeasurements(ctx context.Context, measurements []domain.Me
 	jobID := measurements[0].JobID
 	job, ok := s.Jobs[jobID]
 	if !ok {
-		return ErrJobNotFound
+		return domain.ErrJobNotFound
 	}
 	if job.Status != domain.JobRunning {
 		return fmt.Errorf("%w: cannot save results for %s", ErrJobStatusConflict, job.Status)
@@ -186,7 +189,7 @@ func (s *Storage) GetMeasurements(ctx context.Context, jobID, afterSeq int64, li
 	defer s.mu.Unlock()
 	job, ok := s.Jobs[jobID]
 	if !ok {
-		return nil, ErrJobNotFound
+		return nil, domain.ErrJobNotFound
 	}
 	if job.Status != domain.JobCompleted && job.Status != domain.JobFailed && job.Status != domain.JobCanceled {
 		return nil, domain.ErrResultsNotReady
@@ -230,7 +233,7 @@ func (s *Storage) GetJob(ctx context.Context, jobID int64) (domain.Job, error) {
 	defer s.mu.Unlock()
 	job, ok := s.Jobs[jobID]
 	if !ok {
-		return domain.Job{}, ErrJobNotFound
+		return domain.Job{}, domain.ErrJobNotFound
 	}
 	return job, nil
 }
@@ -243,7 +246,7 @@ func (s *Storage) UpdateStatus(ctx context.Context, jobID int64, from domain.Job
 	defer s.mu.Unlock()
 	job, ok := s.Jobs[jobID]
 	if !ok {
-		return ErrJobNotFound
+		return domain.ErrJobNotFound
 	}
 	if job.Status != from {
 		return fmt.Errorf("%w: expected %s, got %s", ErrJobStatusConflict, from, job.Status)
@@ -267,7 +270,7 @@ func (s *Storage) FinishJob(ctx context.Context, jobID int64, from, to domain.Jo
 	defer s.mu.Unlock()
 	job, ok := s.Jobs[jobID]
 	if !ok {
-		return ErrJobNotFound
+		return domain.ErrJobNotFound
 	}
 	if job.Status != from {
 		return fmt.Errorf("%w: expected %s, got %s", ErrJobStatusConflict, from, job.Status)
@@ -291,7 +294,7 @@ func (s *Storage) CompleteJob(ctx context.Context, jobID int64) error {
 	defer s.mu.Unlock()
 	job, ok := s.Jobs[jobID]
 	if !ok {
-		return ErrJobNotFound
+		return domain.ErrJobNotFound
 	}
 	if job.Status != domain.JobRunning {
 		return fmt.Errorf("%w: expected %s, got %s", ErrJobStatusConflict, domain.JobRunning, job.Status)

@@ -14,6 +14,10 @@ type writerTestStorage struct {
 	save func(context.Context, []domain.Measurement) error
 }
 
+func (writerTestStorage) Ping(ctx context.Context) error {
+	return ctx.Err()
+}
+
 func (s writerTestStorage) SaveMeasurements(ctx context.Context, batch []domain.Measurement) error {
 	return s.save(ctx, batch)
 }

@@ -15,11 +15,9 @@ import (
 )
 
 var (
-	ErrJobNotFound         = errors.New("job not found")
-	ErrMeasurementNotFound = errors.New("measurement not found")
-	ErrStatusConflict      = errors.New("job status conflict")
-	ErrInvalidTransition   = errors.New("invalid job transition")
-	ErrJobIncomplete       = errors.New("job has unprocessed targets")
+	ErrStatusConflict    = errors.New("job status conflict")
+	ErrInvalidTransition = errors.New("invalid job transition")
+	ErrJobIncomplete     = errors.New("job has unprocessed targets")
 )
 
 type Storage struct {
@@ -55,7 +53,7 @@ func (s *Storage) GetJob(ctx context.Context, jobID int64) (domain.Job, error) {
 	}
 	job, err := pgx.CollectExactlyOneRow(rows, pgx.RowToStructByName[domain.Job])
 	if errors.Is(err, pgx.ErrNoRows) {
-		return domain.Job{}, fmt.Errorf("get job %d: %w", jobID, ErrJobNotFound)
+		return domain.Job{}, fmt.Errorf("get job %d: %w", jobID, domain.ErrJobNotFound)
 	}
 	if err != nil {
 		return domain.Job{}, fmt.Errorf("get job %d: %w", jobID, err)
@@ -149,7 +147,7 @@ func (s *Storage) SaveMeasurements(ctx context.Context, measurements []domain.Me
 	}
 	job, err := pgx.CollectExactlyOneRow(rows, pgx.RowToStructByName[jobProgress])
 	if errors.Is(err, pgx.ErrNoRows) {
-		return fmt.Errorf("save measurements: %w", ErrJobNotFound)
+		return fmt.Errorf("save measurements: %w", domain.ErrJobNotFound)
 	}
 	if err != nil {
 		return fmt.Errorf("lock job: %w", err)
@@ -229,7 +227,7 @@ func (s *Storage) GetMeasurement(ctx context.Context, seq, jobID int64) (domain.
 	}
 	row, err := pgx.CollectExactlyOneRow(rows, pgx.RowToStructByName[measurementRow])
 	if errors.Is(err, pgx.ErrNoRows) {
-		return domain.Measurement{}, fmt.Errorf("get measurement: %w", ErrMeasurementNotFound)
+		return domain.Measurement{}, fmt.Errorf("get measurement: %w", domain.ErrMeasurementNotFound)
 	}
 	if err != nil {
 		return domain.Measurement{}, fmt.Errorf("get measurement: %w", err)
@@ -290,7 +288,7 @@ func getJobStatusForUpdate(
 		pgx.RowTo[domain.JobStatus],
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return "", fmt.Errorf("get job status: %w", ErrJobNotFound)
+		return "", fmt.Errorf("get job status: %w", domain.ErrJobNotFound)
 	}
 	if err != nil {
 		return "", fmt.Errorf("get job status: %w", err)
@@ -384,4 +382,8 @@ func (s *Storage) SaveBatchTargets(ctx context.Context, batch []domain.Target) e
 	}
 
 	return nil
+}
+
+func (s *Storage) Ping(ctx context.Context) error {
+	return s.pool.Ping(ctx)
 }
