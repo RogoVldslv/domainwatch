@@ -1,0 +1,38 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: domainwatch-postgres
+    environment:
+      POSTGRES_USER: domainwatch
+      POSTGRES_PASSWORD: domainwatch
+      POSTGRES_DB: domainwatch
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      # Автоматическое применение миграции при первой инициализации БД:
+      - ./migrations/000001_create_domainwatch.up.sql:/docker-entrypoint-initdb.d/01_init.sql:ro
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U domainwatch -d domainwatch"]
+      interval: 2s
+      timeout: 3s
+      retries: 10
+      start_period: 2s
+    restart: unless-stopped
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: domainwatch-app
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DOMAINWATCH_DATABASE_URL: "postgres://domainwatch:domainwatch@postgres:5432/domainwatch?sslmode=disable"
+    ports:
+      - "8080:8080"
+    restart: unless-stopped
+
+volumes:
+  pgdata:

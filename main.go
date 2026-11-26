@@ -62,8 +62,13 @@ func run() error {
 
 	svc := service.New(checker, postgresql.New(pool), workers, cfg.MaxParallelJobs, cfg.MaxQueuedJobs)
 
+	addr := os.Getenv("DOMAINWATCH_ADDR")
+	if addr == "" {
+		addr = ":8080"
+	}
+
 	server := &http.Server{
-		Addr:              "127.0.0.1:8080",
+		Addr:              addr,
 		Handler:           httpapi.New(svc).Routes(),
 		ReadHeaderTimeout: 5 * time.Second,
 	}

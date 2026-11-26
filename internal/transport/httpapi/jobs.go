@@ -56,6 +56,7 @@ func (h *Handler) getJob(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
+	slog.Info("job retrieved", "op", op, "job_id", id, "status", job.Status)
 
 	if err = json.NewEncoder(w).Encode(job); err != nil {
 		slog.Error("failed to write job response", "op", op, "job_id", id, "error", err)
@@ -86,6 +87,7 @@ func (h *Handler) cancelJob(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	slog.Info("job canceled", "op", op, "job_id", id)
 	w.WriteHeader(http.StatusOK)
 
 }
@@ -155,6 +157,7 @@ func (h *Handler) getResults(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
+	slog.Info("results retrieved", "op", op, "job_id", id, "after_seq", afterSeq, "limit", limit, "count", len(measurements))
 
 	if err = json.NewEncoder(w).Encode(measurements); err != nil {
 		slog.Error("failed to write job results response", "op", op, "job_id", id, "error", err)
@@ -216,6 +219,7 @@ func (h *Handler) createJob(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	slog.Info("job accepted", "op", op, "job_id", jobID)
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Location", fmt.Sprintf("/v1/jobs/%d", jobID))
 	w.WriteHeader(http.StatusAccepted)
