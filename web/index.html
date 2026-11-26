@@ -1,0 +1,1895 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Domainwatch · API Studio</title>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --surface: #fafafa;
+      --card: #ffffff;
+      --border: #e7e9ee;
+      --border-strong: #d4d8e1;
+      --text: #16181d;
+      --text-muted: #646b78;
+      --text-light: #8d95a5;
+
+      --orange: #ff5c00;
+      --orange-hover: #e65100;
+      --orange-soft: #fff4ed;
+      --orange-border: #ffd6bd;
+
+      --green: #128a49;
+      --green-soft: #ecfdf3;
+      --green-border: #abeac5;
+
+      --red: #d92d20;
+      --red-soft: #fef3f2;
+      --red-border: #fecdca;
+
+      --amber: #b54708;
+      --amber-soft: #fffaeb;
+      --amber-border: #fedf89;
+
+      --blue: #155eef;
+      --blue-soft: #eff4ff;
+      --blue-border: #b2ccff;
+
+      --radius: 12px;
+      --radius-sm: 8px;
+      --shadow: 0 1px 3px rgba(16, 24, 40, 0.04), 0 1px 2px rgba(16, 24, 40, 0.02);
+      --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--surface);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Top Header */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand-mark {
+      width: 32px;
+      height: 32px;
+      border-radius: 9px;
+      background: var(--orange);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 15px;
+      letter-spacing: -0.5px;
+      box-shadow: 0 4px 12px rgba(255, 92, 0, 0.25);
+    }
+    .brand-title {
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.3px;
+    }
+    .brand-sub {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--orange);
+      background: var(--orange-soft);
+      border: 1px solid var(--orange-border);
+      padding: 2px 7px;
+      border-radius: 999px;
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .api-url-box {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 4px 8px;
+    }
+    .api-url-box span {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+    .api-url-box input {
+      border: none;
+      background: transparent;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--text);
+      width: 175px;
+      outline: none;
+    }
+
+    .health-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 11px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--card);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .health-pill:hover {
+      border-color: var(--orange-border);
+      background: var(--orange-soft);
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--text-light);
+    }
+    .dot.ok { background: var(--green); box-shadow: 0 0 0 3px rgba(18, 138, 73, 0.14); }
+    .dot.err { background: var(--red); box-shadow: 0 0 0 3px rgba(217, 45, 32, 0.14); }
+    .dot.pulse {
+      background: var(--orange);
+      animation: pulse 1.4s infinite;
+    }
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(255, 92, 0, 0.45); }
+      70% { box-shadow: 0 0 0 6px rgba(255, 92, 0, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(255, 92, 0, 0); }
+    }
+
+    /* Main Grid */
+    .container {
+      max-width: 1460px;
+      margin: 0 auto;
+      padding: 20px 24px 40px;
+      display: grid;
+      grid-template-columns: 470px minmax(0, 1fr);
+      gap: 20px;
+      align-items: start;
+    }
+    @media (max-width: 1100px) {
+      .container { grid-template-columns: 1fr; }
+    }
+
+    .col {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      min-width: 0;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    .card-header {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .card-title {
+      font-size: 14px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .step-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      background: var(--orange);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .card-body {
+      padding: 16px 18px;
+    }
+
+    /* Tabs */
+    .tabs {
+      display: flex;
+      gap: 6px;
+      background: var(--surface);
+      padding: 4px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+    }
+    .tab-btn {
+      flex: 1;
+      border: none;
+      background: transparent;
+      padding: 7px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .tab-btn.active {
+      background: var(--card);
+      color: var(--orange);
+      box-shadow: 0 1px 2px rgba(0,0,0,0.06);
+    }
+
+    /* Preset List */
+    .preset-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 12px;
+      max-height: 410px;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+    .preset-item {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      background: var(--card);
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .preset-item:hover {
+      border-color: var(--orange-border);
+      background: #fffdfb;
+    }
+    .preset-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .preset-name {
+      font-weight: 650;
+      font-size: 13px;
+      color: var(--text);
+    }
+    .preset-meta {
+      display: inline-flex;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+    .tag {
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 600;
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+    }
+    .tag.orange {
+      background: var(--orange-soft);
+      border-color: var(--orange-border);
+      color: var(--orange);
+    }
+    .tag.red {
+      background: var(--red-soft);
+      border-color: var(--red-border);
+      color: var(--red);
+    }
+    .tag.green {
+      background: var(--green-soft);
+      border-color: var(--green-border);
+      color: var(--green);
+    }
+    .tag.blue {
+      background: var(--blue-soft);
+      border-color: var(--blue-border);
+      color: var(--blue);
+    }
+    .tag.amber {
+      background: var(--amber-soft);
+      border-color: var(--amber-border);
+      color: var(--amber);
+    }
+    .preset-desc {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 4px;
+      line-height: 1.4;
+    }
+    .preset-actions {
+      display: flex;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border-radius: var(--radius-sm);
+      font-family: var(--sans);
+      font-weight: 600;
+      font-size: 12px;
+      padding: 7px 12px;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+    .btn:hover:not(:disabled) {
+      border-color: var(--border-strong);
+      background: var(--surface);
+    }
+    .btn:active:not(:disabled) { transform: translateY(1px); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .btn-primary {
+      background: var(--orange);
+      border-color: var(--orange);
+      color: #ffffff;
+    }
+    .btn-primary:hover:not(:disabled) {
+      background: var(--orange-hover);
+      border-color: var(--orange-hover);
+    }
+
+    .btn-orange-soft {
+      background: var(--orange-soft);
+      border-color: var(--orange-border);
+      color: var(--orange);
+    }
+    .btn-orange-soft:hover:not(:disabled) {
+      background: #ffe6d5;
+    }
+
+    .btn-danger-soft {
+      background: var(--red-soft);
+      border-color: var(--red-border);
+      color: var(--red);
+    }
+    .btn-danger-soft:hover:not(:disabled) {
+      background: #fee4e2;
+    }
+
+    .btn-sm { padding: 5px 9px; font-size: 11px; }
+    .btn-lg { padding: 10px 16px; font-size: 13px; width: 100%; }
+
+    /* Editor */
+    .editor-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+    .format-pills {
+      display: inline-flex;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 3px;
+      gap: 3px;
+    }
+    .format-pill {
+      border: none;
+      background: transparent;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 9px;
+      border-radius: 5px;
+      cursor: pointer;
+      color: var(--text-muted);
+    }
+    .format-pill.active {
+      background: var(--orange);
+      color: #fff;
+    }
+    textarea.payload-input {
+      width: 100%;
+      min-height: 155px;
+      resize: vertical;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 1.45;
+      color: var(--text);
+      background: var(--surface);
+      outline: none;
+      margin-bottom: 10px;
+    }
+    textarea.payload-input:focus {
+      border-color: var(--orange);
+      background: #fff;
+    }
+
+    /* Job Strip & Inspector */
+    .job-lookup {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .input-sm {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 5px 9px;
+      font-family: var(--mono);
+      font-size: 12px;
+      outline: none;
+      background: var(--surface);
+      color: var(--text);
+    }
+    .input-sm:focus {
+      border-color: var(--orange);
+      background: #fff;
+    }
+
+    .jobs-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+    .job-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 600;
+      transition: all 0.15s ease;
+    }
+    .job-chip:hover { border-color: var(--orange-border); }
+    .job-chip.active {
+      border-color: var(--orange);
+      background: var(--orange-soft);
+      color: var(--orange);
+    }
+
+    .inspector-box {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 14px 16px;
+      background: var(--surface);
+    }
+    .inspector-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    .job-id-heading {
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: -0.3px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .timer-badge {
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      background: #fff;
+      border: 1px solid var(--border);
+      padding: 3px 8px;
+      border-radius: 6px;
+    }
+
+    .progress-wrap {
+      margin-bottom: 12px;
+    }
+    .progress-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-bottom: 5px;
+      font-weight: 600;
+    }
+    .progress-track {
+      height: 9px;
+      background: #e9ecf2;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--orange), #ff8a3d);
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+    .progress-fill.done { background: var(--green); }
+    .progress-fill.canceled { background: var(--amber); }
+    .progress-fill.failed { background: var(--red); }
+
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 8px;
+      margin-bottom: 12px;
+      font-size: 12px;
+    }
+    .meta-cell {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 6px 9px;
+    }
+    .meta-label {
+      font-size: 10px;
+      text-transform: uppercase;
+      font-weight: 600;
+      color: var(--text-light);
+    }
+    .meta-val {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text);
+      margin-top: 2px;
+      word-break: break-word;
+    }
+
+    .inspector-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .switch-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--text-muted);
+      font-weight: 500;
+      cursor: pointer;
+      margin-left: auto;
+    }
+    .switch-label input { accent-color: var(--orange); cursor: pointer; }
+
+    /* Results Table */
+    .pagination-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    .param-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+      color: var(--text-muted);
+      font-family: var(--mono);
+    }
+    .param-group input { width: 66px; }
+
+    .stats-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .stat-pill {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 5px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .filter-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+    .table-wrap {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      overflow: auto;
+      max-height: 360px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+      text-align: left;
+    }
+    th {
+      position: sticky;
+      top: 0;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 8px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+      z-index: 2;
+    }
+    td {
+      padding: 7px 10px;
+      border-bottom: 1px solid #f2f4f7;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      vertical-align: middle;
+    }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: #fffbf7; }
+
+    /* Network Log */
+    .log-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 290px;
+      overflow-y: auto;
+    }
+    .log-entry {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      padding: 8px 10px;
+      font-size: 12px;
+    }
+    .log-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      cursor: pointer;
+    }
+    .log-req {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      font-weight: 600;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .log-body {
+      margin-top: 8px;
+      padding: 8px;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-family: var(--mono);
+      font-size: 11px;
+      white-space: pre-wrap;
+      word-break: break-word;
+      max-height: 150px;
+      overflow-y: auto;
+      display: none;
+    }
+    .log-entry.open .log-body { display: block; }
+
+    .empty-state {
+      text-align: center;
+      padding: 28px 16px;
+      color: var(--text-light);
+      font-size: 12.5px;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">DW</div>
+      <div>
+        <div class="brand-title">Domainwatch</div>
+      </div>
+      <span class="brand-sub">API Studio</span>
+    </div>
+
+    <div class="topbar-right">
+      <button class="health-pill" id="btn-live" title="Проверить GET /health/live">
+        <span class="dot" id="dot-live"></span>
+        <span>GET /health/live</span>
+        <span id="txt-live" style="color: var(--text-muted); font-family: var(--mono);">—</span>
+      </button>
+
+      <button class="health-pill" id="btn-ready" title="Проверить GET /health/ready">
+        <span class="dot" id="dot-ready"></span>
+        <span>GET /health/ready</span>
+        <span id="txt-ready" style="color: var(--text-muted); font-family: var(--mono);">—</span>
+      </button>
+
+      <div class="api-url-box" title="Адрес сервера API">
+        <span>API</span>
+        <input id="api-base-url" type="text" />
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- LEFT COLUMN -->
+    <div class="col">
+      <!-- Presets Card -->
+      <section class="card">
+        <div class="card-header">
+          <div class="card-title">
+            <span class="step-badge">1</span>
+            <span>Тест-кейсы API</span>
+          </div>
+          <span class="tag orange">В 1 клик</span>
+        </div>
+        <div class="card-body">
+          <div class="tabs">
+            <button class="tab-btn active" data-tab="load">🚀 Нагрузка и сеть (7)</button>
+            <button class="tab-btn" data-tab="errors">⚠️ Ошибки и негативные (8)</button>
+          </div>
+
+          <div id="presets-load" class="preset-list"></div>
+          <div id="presets-errors" class="preset-list" style="display:none;"></div>
+        </div>
+      </section>
+
+      <!-- Custom Request Builder Card -->
+      <section class="card">
+        <div class="card-header">
+          <div class="card-title">
+            <span class="step-badge">2</span>
+            <span>Отправка POST /v1/jobs</span>
+          </div>
+          <span class="tag" id="payload-stats">0 доменов · 0 B</span>
+        </div>
+        <div class="card-body">
+          <div class="editor-toolbar">
+            <div class="format-pills">
+              <button class="format-pill active" data-fmt="application/json">JSON (≤20)</button>
+              <button class="format-pill" data-fmt="application/x-ndjson">NDJSON (поток)</button>
+            </div>
+            <button class="btn btn-sm" id="btn-convert-lines" title="Преобразовать список доменов (по одному на строке) в выбранный формат">✨ Из списка строк</button>
+          </div>
+
+          <textarea id="payload-editor" class="payload-input" spellcheck="false" placeholder='{"domains": ["yandex.ru", "vk.com"]}'></textarea>
+
+          <button id="btn-send-job" class="btn btn-primary btn-lg">
+            Отправить POST /v1/jobs
+          </button>
+        </div>
+      </section>
+    </div>
+
+    <!-- RIGHT COLUMN -->
+    <div class="col">
+      <!-- Active Jobs & Inspector Card -->
+      <section class="card">
+        <div class="card-header">
+          <div class="card-title">
+            <span class="step-badge">3</span>
+            <span>Мониторинг и управление задачей</span>
+          </div>
+          <div class="job-lookup">
+            <button class="btn btn-sm" id="btn-clear-jobs" title="Очистить историю задач в браузере">Очистить список</button>
+            <input id="lookup-job-id" class="input-sm" type="number" min="1" placeholder="Job ID..." style="width:95px;" />
+            <button class="btn btn-sm" id="btn-lookup-job">GET /v1/jobs/{id}</button>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="jobs-strip" id="jobs-strip">
+            <span style="font-size:12px; color: var(--text-light);">Запустите любой тест слева — созданные задачи появятся здесь</span>
+          </div>
+
+          <div class="inspector-box" id="inspector-box">
+            <div class="empty-state">
+              Выберите задачу из списка выше или введите её ID, чтобы проверять статус и управлять выполнением.
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Results Viewer Card -->
+      <section class="card">
+        <div class="card-header">
+          <div class="card-title">
+            <span class="step-badge">4</span>
+            <span>Результаты: GET /v1/jobs/{id}/results</span>
+          </div>
+          <span class="tag" id="results-count-tag">0 записей</span>
+        </div>
+        <div class="card-body">
+          <div class="pagination-bar">
+            <label class="param-group">
+              after_seq:
+              <input id="param-after-seq" class="input-sm" type="number" min="0" value="0" />
+            </label>
+            <label class="param-group">
+              limit:
+              <input id="param-limit" class="input-sm" type="number" min="1" max="100" value="25" />
+            </label>
+            <button class="btn btn-orange-soft btn-sm" id="btn-load-results">Загрузить страницу</button>
+            <button class="btn btn-sm" id="btn-next-page">След. стр. →</button>
+            <button class="btn btn-sm" id="btn-load-all">Загрузить все</button>
+          </div>
+
+          <div class="stats-row" id="results-stats" style="display:none;"></div>
+
+          <div class="filter-bar" id="filter-bar" style="display:none;">
+            <div class="format-pills">
+              <button class="format-pill active" data-filter="all">Все</button>
+              <button class="format-pill" data-filter="ok">Только OK</button>
+              <button class="format-pill" data-filter="err">Ошибки / Блокировки</button>
+            </div>
+            <input id="filter-search" class="input-sm" type="text" placeholder="Поиск по домену..." style="width:180px;" />
+          </div>
+
+          <div class="table-wrap" id="results-table-wrap">
+            <div class="empty-state">
+              Нажмите «Загрузить страницу» после завершения задачи (для незавершённой задачи API вернёт 409 Conflict).
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Live Network Inspector Card -->
+      <section class="card">
+        <div class="card-header">
+          <div class="card-title">
+            <span>📡 Журнал HTTP-запросов к API</span>
+          </div>
+          <button class="btn btn-sm" id="btn-clear-logs">Очистить</button>
+        </div>
+        <div class="card-body">
+          <div class="log-list" id="log-list">
+            <div class="empty-state" style="padding:14px;">Здесь отображаются все реальные HTTP-вызовы, коды ответов и JSON от сервера.</div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    // =========================================================================
+    // Domain Datasets (Realistic RF reachable + RF restricted/blocked + global)
+    // =========================================================================
+    const RU_ACCESSIBLE = [
+      "yandex.ru", "ya.ru", "vk.com", "ok.ru", "mail.ru",
+      "gosuslugi.ru", "nalog.gov.ru", "mos.ru", "cbr.ru", "ozon.ru",
+      "wildberries.ru", "avito.ru", "sberbank.ru", "tbank.ru", "vtb.ru",
+      "alfabank.ru", "rambler.ru", "dzen.ru", "rutube.ru", "kinopoisk.ru",
+      "2gis.ru", "hh.ru", "habr.com", "rbc.ru", "ria.ru",
+      "tass.ru", "kommersant.ru", "lenta.ru", "gazeta.ru", "rzd.ru",
+      "aeroflot.ru", "mts.ru", "megafon.ru", "beeline.ru", "rt.ru",
+      "megamarket.ru", "dns-shop.ru", "citilink.ru", "mvideo.ru", "kp.ru"
+    ];
+
+    const RU_BLOCKED_OR_RESTRICTED = [
+      "linkedin.com", "instagram.com", "facebook.com", "fb.com", "twitter.com",
+      "x.com", "discord.com", "medium.com", "bbc.com", "bbc.co.uk",
+      "dw.com", "rutracker.org", "proton.me", "protonmail.com", "torproject.org",
+      "reuters.com", "svoboda.org", "meduza.io", "flibusta.is", "soundcloud.com",
+      "patreon.com", "chess.com", "viber.com", "signal.org", "canva.com",
+      "coursera.org", "vimeo.com", "dailymotion.com", "quora.com", "bloomberg.com"
+    ];
+
+    const GLOBAL_TECH_DOMAINS = [
+      "google.com", "github.com", "gitlab.com", "stackoverflow.com", "wikipedia.org",
+      "wikimedia.org", "mozilla.org", "python.org", "golang.org", "go.dev",
+      "rust-lang.org", "nodejs.org", "npmjs.com", "pypi.org", "docker.com",
+      "kubernetes.io", "linux.org", "kernel.org", "debian.org", "ubuntu.com",
+      "archlinux.org", "fedoraproject.org", "gnu.org", "apache.org", "nginx.org",
+      "postgresql.org", "redis.io", "mongodb.com", "elastic.co", "grafana.com",
+      "prometheus.io", "cloudflare.com", "fastly.com", "digitalocean.com", "hetzner.com",
+      "linode.com", "aws.amazon.com", "azure.microsoft.com", "cloud.google.com", "oracle.com",
+      "ibm.com", "intel.com", "amd.com", "nvidia.com", "apple.com",
+      "microsoft.com", "adobe.com", "jetbrains.com", "atlassian.com", "bitbucket.org",
+      "trello.com", "slack.com", "zoom.us", "dropbox.com", "salesforce.com",
+      "shopify.com", "stripe.com", "paypal.com", "reddit.com", "twitch.tv",
+      "youtube.com", "netflix.com", "spotify.com", "steampowered.com", "archive.org",
+      "mit.edu", "stanford.edu", "harvard.edu", "berkeley.edu", "ox.ac.uk",
+      "cam.ac.uk", "cern.ch", "nasa.gov", "nih.gov", "arxiv.org",
+      "ieee.org", "acm.org", "w3.org", "ietf.org", "icann.org",
+      "iana.org", "letsencrypt.org", "openssl.org", "curl.se", "git-scm.com",
+      "sqlite.org", "json.org", "yaml.org", "regex101.com", "vercel.com",
+      "netlify.com", "heroku.com", "render.com", "fly.io", "supabase.com",
+      "huggingface.co", "openai.com", "anthropic.com", "kaggle.com", "bing.com",
+      "duckduckgo.com", "yahoo.com", "ebay.com", "amazon.com", "aliexpress.com",
+      "booking.com", "airbnb.com", "tripadvisor.com", "imdb.com", "pinterest.com",
+      "wordpress.org", "flickr.com", "docs.github.com", "api.github.com", "gist.github.com",
+      "en.wikipedia.org", "ru.wikipedia.org", "news.ycombinator.com", "hub.docker.com", "pkg.go.dev",
+      "crates.io", "rubygems.org", "packagist.org", "maven.org", "nuget.org",
+      "brew.sh", "nixos.org", "gentoo.org", "alpinelinux.org", "freebsd.org",
+      "openbsd.org", "react.dev", "vuejs.org", "angular.dev", "svelte.dev",
+      "nextjs.org", "nuxt.com", "astro.build", "vitejs.dev", "typescriptlang.org",
+      "tailwindcss.com", "getbootstrap.com", "jquery.com", "d3js.org", "threejs.org",
+      "chartjs.org", "leafletjs.com", "mapbox.com", "openstreetmap.org", "openweathermap.org",
+      "time.gov", "ntp.org", "crt.sh", "ssllabs.com", "shodan.io",
+      "censys.io", "virustotal.com", "ripe.net", "arin.net", "peeringdb.com",
+      "speedtest.net", "fast.com", "ifconfig.me", "ipinfo.io", "httpbin.org",
+      "postman-echo.com", "example.com", "example.org", "example.net", "dev.to",
+      "hashnode.com", "substack.com", "ghost.org", "discourse.org", "mediawiki.org",
+      "readthedocs.io", "gitbook.com", "nytimes.com", "washingtonpost.com", "theguardian.com",
+      "economist.com", "wsj.com", "twitch.tv", "itch.io", "epicgames.com",
+      "ethzurich.ch", "de.wikipedia.org", "fr.wikipedia.org", "registry.npmjs.org", "cpan.org",
+      "ctan.org", "netbsd.org", "webpack.js.org", "babeljs.io", "eslint.org",
+      "prettier.io", "sass-lang.com", "geonames.org", "whois.iana.org", "rdap.org",
+      "abuseipdb.com", "spamhaus.org", "apnic.net", "lacnic.net", "afrinic.net",
+      "bgp.he.net", "whatismyipaddress.com", "jsonplaceholder.typicode.com", "reqres.in", "flarum.org",
+      "phpbb.com", "dokuwiki.org", "box.com", "autodesk.com", "goodreads.com",
+      "tumblr.com", "blogger.com", "steamcommunity.com", "firebase.google.com", "pool.ntp.org"
+    ];
+
+    const DNS_ERROR_DOMAINS = [
+      "nonexistent-alpha-check.invalid",
+      "nonexistent-beta-check.invalid",
+      "dead-host-sample-404.test",
+      "broken-dns-domain-99.invalid",
+      "unreachable-nxdomain-1.invalid"
+    ];
+
+    function uniqueTake(list, count) {
+      return [...new Set(list)].slice(0, count);
+    }
+
+    function toJSONBody(domains) {
+      return JSON.stringify({ domains }, null, 2);
+    }
+
+    function toNDJSONBody(domains) {
+      return domains.map(d => JSON.stringify({ domain: d })).join("\n");
+    }
+
+    // Build 300 unique domains for the big stress test
+    const POOL_300 = uniqueTake([
+      ...RU_ACCESSIBLE.slice(0, 35),
+      ...RU_BLOCKED_OR_RESTRICTED.slice(0, 25),
+      ...DNS_ERROR_DOMAINS,
+      ...GLOBAL_TECH_DOMAINS
+    ], 300);
+
+    const POOL_120 = uniqueTake([
+      ...RU_ACCESSIBLE.slice(0, 25),
+      ...RU_BLOCKED_OR_RESTRICTED.slice(0, 20),
+      ...DNS_ERROR_DOMAINS,
+      ...GLOBAL_TECH_DOMAINS
+    ], 120);
+
+    const POOL_60 = uniqueTake([
+      ...RU_ACCESSIBLE.slice(0, 25),
+      ...RU_BLOCKED_OR_RESTRICTED.slice(0, 15),
+      ...GLOBAL_TECH_DOMAINS
+    ], 60);
+
+    // =========================================================================
+    // Presets Configuration
+    // =========================================================================
+    const LOAD_PRESETS = [
+      {
+        id: "ru-fast",
+        title: "1. Популярные в РФ (10 доменов)",
+        badge: "JSON · ~1-2с",
+        badgeClass: "green",
+        desc: "Доступные сервисы: yandex.ru, vk.com, mail.ru, gosuslugi.ru, ozon.ru, sberbank.ru и др.",
+        contentType: "application/json",
+        buildBody: () => toJSONBody(RU_ACCESSIBLE.slice(0, 10))
+      },
+      {
+        id: "ru-blocked",
+        title: "2. Сложные / блокированные в РФ (25 доменов)",
+        badge: "NDJSON · ~25-60с",
+        badgeClass: "amber",
+        desc: "linkedin.com, instagram.com, x.com, discord.com, bbc.com, rutracker.org — покажет timeout / TLS / reset.",
+        contentType: "application/x-ndjson",
+        buildBody: () => toNDJSONBody(RU_BLOCKED_OR_RESTRICTED.slice(0, 25))
+      },
+      {
+        id: "mix-60",
+        title: "3. Средняя нагрузка: Микс РФ + Мир (60 доменов)",
+        badge: "NDJSON · ~20-50с",
+        badgeClass: "orange",
+        desc: "25 доменов РФ + 15 недоступных/блокированных + 20 международных тех-сайтов.",
+        contentType: "application/x-ndjson",
+        buildBody: () => toNDJSONBody(POOL_60)
+      },
+      {
+        id: "heavy-120",
+        title: "4. Высокая нагрузка + DNS-ошибки (120 доменов)",
+        badge: "NDJSON · ~1-2 мин",
+        badgeClass: "orange",
+        desc: "120 реальных доменов + 5 несуществующих (.invalid) для наглядной проверки dns_error и пагинации.",
+        contentType: "application/x-ndjson",
+        buildBody: () => toNDJSONBody(POOL_120)
+      },
+      {
+        id: "stress-300",
+        title: "5. Стресс-марафон (300 доменов)",
+        badge: "NDJSON · ~3-5 мин",
+        badgeClass: "red",
+        desc: "Долгая фоновая задача на 300 доменов! Удобно наблюдать прогресс, пагинацию и проверять отмену DELETE.",
+        contentType: "application/x-ndjson",
+        buildBody: () => toNDJSONBody(POOL_300)
+      },
+      {
+        id: "queue-burst",
+        title: "6. Тест очереди (4 задачи разом по 40 доменов)",
+        badge: "4× POST",
+        badgeClass: "blue",
+        desc: "При max_parallel_jobs=2 две задачи пойдут в running, а две встанут в статус queued!",
+        action: async () => {
+          const domains = POOL_120.slice(0, 40);
+          const body = toNDJSONBody(domains);
+          await Promise.all([1, 2, 3, 4].map(() => submitJob("application/x-ndjson", body)));
+        }
+      },
+      {
+        id: "queue-overflow",
+        title: "7. Переполнение очереди (9 задач разом → 503)",
+        badge: "Ожидается 503",
+        badgeClass: "red",
+        desc: "Заполняет max_parallel_jobs(2) + max_queued_jobs(5) и пробивает лимит, получая 503 job queue is full.",
+        action: async () => {
+          const body = toNDJSONBody(POOL_120.slice(0, 50));
+          for (let i = 0; i < 9; i++) {
+            submitJob("application/x-ndjson", body);
+          }
+        }
+      }
+    ];
+
+    const ERROR_PRESETS = [
+      {
+        id: "err-empty-json",
+        title: "Пустой список доменов в JSON",
+        badge: "400 Bad Request",
+        badgeClass: "red",
+        desc: "POST /v1/jobs с телом {\"domains\":[]}",
+        method: "POST",
+        path: "/v1/jobs",
+        contentType: "application/json",
+        body: `{"domains": []}`
+      },
+      {
+        id: "err-broken-json",
+        title: "Невалидный синтаксис JSON",
+        badge: "400 Bad Request",
+        badgeClass: "red",
+        desc: "POST /v1/jobs с битым JSON {broken",
+        method: "POST",
+        path: "/v1/jobs",
+        contentType: "application/json",
+        body: `{"domains": ["google.com",`
+      },
+      {
+        id: "err-wrong-ct",
+        title: "Неподдерживаемый Content-Type (text/plain)",
+        badge: "415 Unsupported",
+        badgeClass: "red",
+        desc: "POST /v1/jobs с заголовком Content-Type: text/plain",
+        method: "POST",
+        path: "/v1/jobs",
+        contentType: "text/plain",
+        body: `yandex.ru\nvk.com`
+      },
+      {
+        id: "err-json-limit",
+        title: "Превышен батч-лимит JSON (25 > 20 доменов)",
+        badge: "400 Bad Request",
+        badgeClass: "red",
+        desc: "POST /v1/jobs (application/json) ограничивает массив 20 доменами.",
+        method: "POST",
+        path: "/v1/jobs",
+        contentType: "application/json",
+        body: toJSONBody(RU_ACCESSIBLE.slice(0, 25))
+      },
+      {
+        id: "err-bad-domains",
+        title: "Некорректные имена доменов (IP, URL, пробел)",
+        badge: "400 Bad Request",
+        badgeClass: "red",
+        desc: "Проверка валидации NormalizeDomain: пустая строка, IP 192.168.1.1, протокол https://.",
+        method: "POST",
+        path: "/v1/jobs",
+        contentType: "application/json",
+        body: JSON.stringify({ domains: ["", "192.168.1.1", "https://google.com", "invalid domain!"] }, null, 2)
+      },
+      {
+        id: "err-bad-ndjson",
+        title: "Битый формат NDJSON",
+        badge: "400 Bad Request",
+        badgeClass: "red",
+        desc: "POST /v1/jobs (application/x-ndjson) с некорректной строкой.",
+        method: "POST",
+        path: "/v1/jobs",
+        contentType: "application/x-ndjson",
+        body: `{"domain": "yandex.ru"}\n{not_valid_json}`
+      },
+      {
+        id: "err-job-404",
+        title: "Несуществующая задача (GET /v1/jobs/9999999)",
+        badge: "404 Not Found",
+        badgeClass: "red",
+        desc: "Запрос статуса несуществующего ID.",
+        method: "GET",
+        path: "/v1/jobs/9999999"
+      },
+      {
+        id: "err-job-400",
+        title: "Невалидный ID (GET /v1/jobs/abc)",
+        badge: "400 Bad Request",
+        badgeClass: "red",
+        desc: "Проверка парсинга числового идентификатора задачи.",
+        method: "GET",
+        path: "/v1/jobs/abc"
+      }
+    ];
+
+    // =========================================================================
+    // State
+    // =========================================================================
+    const state = {
+      contentType: "application/json",
+      jobs: JSON.parse(localStorage.getItem("dw_jobs") || "[]"), // [{id, status, total, processed, created_at}]
+      selectedJobId: null,
+      selectedJobData: null,
+      results: [],
+      resultsFilter: "all",
+      resultsSearch: "",
+      autoPoll: true,
+      openJobPollTimer: null,
+      allJobsPollTimer: null,
+      tickTimer: null
+    };
+
+    const $ = id => document.getElementById(id);
+
+    function isNonPermanent(status) {
+      return status === "uploading" || status === "queued" || status === "running";
+    }
+
+    // Initialize API base URL
+    const apiInput = $("api-base-url");
+    apiInput.value = window.location.origin === "null" ? "http://127.0.0.1:8080" : window.location.origin;
+
+    function getBaseUrl() {
+      return apiInput.value.replace(/\/+$/, "");
+    }
+
+    // =========================================================================
+    // HTTP Client & Network Log
+    // =========================================================================
+    async function apiRequest(method, path, { headers = {}, body = undefined, silent = false } = {}) {
+      const url = getBaseUrl() + path;
+      const t0 = performance.now();
+      let status = 0;
+      let rawText = "";
+      let ok = false;
+
+      try {
+        const res = await fetch(url, { method, headers, body });
+        status = res.status;
+        ok = res.ok;
+        rawText = await res.text();
+      } catch (err) {
+        rawText = "Network/Fetch Error: " + err.message;
+      }
+
+      const ms = Math.round(performance.now() - t0);
+      if (!silent || status >= 500) {
+        addNetworkLog(method, path, status, ms, rawText);
+      }
+
+      let json = null;
+      try { json = JSON.parse(rawText); } catch (_) {}
+
+      return { status, ok, ms, rawText, json };
+    }
+
+    function addNetworkLog(method, path, status, ms, bodyText) {
+      const list = $("log-list");
+      const empty = list.querySelector(".empty-state");
+      if (empty) empty.remove();
+
+      const statusClass = status >= 200 && status < 300 ? "green" : (status >= 400 && status < 500 ? "amber" : "red");
+      const methodClass = method === "POST" ? "orange" : (method === "DELETE" ? "red" : "blue");
+
+      let formattedBody = bodyText;
+      try {
+        formattedBody = JSON.stringify(JSON.parse(bodyText), null, 2);
+      } catch (_) {}
+      if (formattedBody.length > 2500) {
+        formattedBody = formattedBody.slice(0, 2500) + "\n... (обрезано для компактности)";
+      }
+
+      const el = document.createElement("div");
+      el.className = "log-entry";
+      el.innerHTML = `
+        <div class="log-head">
+          <div class="log-req">
+            <span class="tag ${methodClass}">${method}</span>
+            <span>${escapeHtml(path)}</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+            <span class="tag ${statusClass}">${status || "ERR"}</span>
+            <span style="font-family:var(--mono);font-size:11px;color:var(--text-light);">${ms} ms</span>
+            <span style="font-size:11px;color:var(--text-light);">▾</span>
+          </div>
+        </div>
+        <div class="log-body">${escapeHtml(formattedBody || "(пустое тело ответа)")}</div>
+      `;
+      el.querySelector(".log-head").onclick = () => el.classList.toggle("open");
+      list.prepend(el);
+
+      while (list.children.length > 25) {
+        list.removeChild(list.lastChild);
+      }
+    }
+
+    // =========================================================================
+    // Health Checks
+    // =========================================================================
+    async function checkLive() {
+      const res = await apiRequest("GET", "/health/live");
+      $("dot-live").className = "dot " + (res.ok ? "ok" : "err");
+      $("txt-live").textContent = res.ok ? `200 · ${res.ms}ms` : `${res.status || "ERR"}`;
+    }
+
+    async function checkReady() {
+      const res = await apiRequest("GET", "/health/ready");
+      $("dot-ready").className = "dot " + (res.ok ? "ok" : "err");
+      $("txt-ready").textContent = res.ok ? `200 · ${res.ms}ms` : `${res.status || "ERR"}`;
+    }
+
+    $("btn-live").onclick = checkLive;
+    $("btn-ready").onclick = checkReady;
+
+    // =========================================================================
+    // Presets Rendering
+    // =========================================================================
+    function renderPresets() {
+      const loadWrap = $("presets-load");
+      loadWrap.innerHTML = "";
+      LOAD_PRESETS.forEach(p => {
+        const div = document.createElement("div");
+        div.className = "preset-item";
+        const isMulti = typeof p.action === "function";
+        div.innerHTML = `
+          <div class="preset-top">
+            <span class="preset-name">${escapeHtml(p.title)}</span>
+            <div class="preset-meta">
+              <span class="tag ${p.badgeClass}">${escapeHtml(p.badge)}</span>
+            </div>
+          </div>
+          <div class="preset-desc">${escapeHtml(p.desc)}</div>
+          <div class="preset-actions">
+            ${isMulti
+              ? `<button class="btn btn-primary btn-sm" data-run>⚡ Запустить тест</button>`
+              : `<button class="btn btn-sm" data-load>В редактор</button>
+                 <button class="btn btn-primary btn-sm" data-run>⚡ Пуск</button>`
+            }
+          </div>
+        `;
+        if (!isMulti) {
+          div.querySelector("[data-load]").onclick = () => loadPresetIntoEditor(p);
+          div.querySelector("[data-run]").onclick = async () => {
+            loadPresetIntoEditor(p);
+            await submitJob(p.contentType, p.buildBody());
+          };
+        } else {
+          div.querySelector("[data-run]").onclick = () => p.action();
+        }
+        loadWrap.appendChild(div);
+      });
+
+      const errWrap = $("presets-errors");
+      errWrap.innerHTML = "";
+      ERROR_PRESETS.forEach(p => {
+        const div = document.createElement("div");
+        div.className = "preset-item";
+        div.innerHTML = `
+          <div class="preset-top">
+            <span class="preset-name">${escapeHtml(p.title)}</span>
+            <span class="tag ${p.badgeClass}">${escapeHtml(p.badge)}</span>
+          </div>
+          <div class="preset-desc">${escapeHtml(p.desc)}</div>
+          <div class="preset-actions">
+            ${p.method === "POST" ? `<button class="btn btn-sm" data-load>В редактор</button>` : ""}
+            <button class="btn btn-orange-soft btn-sm" data-run>🧪 Запустить тест</button>
+          </div>
+        `;
+        if (p.method === "POST") {
+          div.querySelector("[data-load]").onclick = () => {
+            if (p.contentType === "application/json" || p.contentType === "application/x-ndjson") {
+              setFormat(p.contentType, false);
+            }
+            $("payload-editor").value = p.body;
+            updatePayloadStats();
+          };
+        }
+        div.querySelector("[data-run]").onclick = async () => {
+          const headers = p.contentType ? { "Content-Type": p.contentType } : {};
+          const res = await apiRequest(p.method, p.path, { headers, body: p.body });
+          // Open top log entry so negative test result is immediately clear
+          const firstLog = $("log-list").firstElementChild;
+          if (firstLog) firstLog.classList.add("open");
+          // If server still returned a job_id on error (400/413 after creating job), record it
+          if (res.json && res.json.job_id) {
+            upsertJob({ ID: res.json.job_id, Status: "failed" });
+          }
+        };
+        errWrap.appendChild(div);
+      });
+    }
+
+    // Tab switching
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        const tab = btn.dataset.tab;
+        $("presets-load").style.display = tab === "load" ? "flex" : "none";
+        $("presets-errors").style.display = tab === "errors" ? "flex" : "none";
+      };
+    });
+
+    function loadPresetIntoEditor(p) {
+      setFormat(p.contentType, false);
+      $("payload-editor").value = p.buildBody();
+      updatePayloadStats();
+    }
+
+    // =========================================================================
+    // Request Editor & Format Conversion
+    // =========================================================================
+    function extractDomainsFromText(text) {
+      const trimmed = text.trim();
+      if (!trimmed) return [];
+      // Try JSON
+      try {
+        const obj = JSON.parse(trimmed);
+        if (obj && Array.isArray(obj.domains)) {
+          return obj.domains.map(String);
+        }
+      } catch (_) {}
+      // Try NDJSON
+      const lines = trimmed.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const ndjsonDomains = [];
+      let allJson = true;
+      for (const l of lines) {
+        try {
+          const item = JSON.parse(l);
+          if (item && typeof item.domain === "string") {
+            ndjsonDomains.push(item.domain);
+          } else {
+            allJson = false;
+            break;
+          }
+        } catch (_) {
+          allJson = false;
+          break;
+        }
+      }
+      if (allJson && ndjsonDomains.length > 0) return ndjsonDomains;
+      // Plain lines
+      return lines;
+    }
+
+    function setFormat(fmt, convert = true) {
+      state.contentType = fmt;
+      document.querySelectorAll("[data-fmt]").forEach(b => {
+        b.classList.toggle("active", b.dataset.fmt === fmt);
+      });
+      if (convert) {
+        const domains = extractDomainsFromText($("payload-editor").value);
+        if (domains.length > 0) {
+          $("payload-editor").value = fmt === "application/json" ? toJSONBody(domains) : toNDJSONBody(domains);
+        }
+      }
+      updatePayloadStats();
+    }
+
+    document.querySelectorAll("[data-fmt]").forEach(btn => {
+      btn.onclick = () => setFormat(btn.dataset.fmt, true);
+    });
+
+    $("btn-convert-lines").onclick = () => {
+      const domains = extractDomainsFromText($("payload-editor").value);
+      $("payload-editor").value = state.contentType === "application/json" ? toJSONBody(domains) : toNDJSONBody(domains);
+      updatePayloadStats();
+    };
+
+    function updatePayloadStats() {
+      const text = $("payload-editor").value;
+      const bytes = new Blob([text]).size;
+      const count = extractDomainsFromText(text).length;
+      const sizeStr = bytes >= 1024 ? (bytes / 1024).toFixed(1) + " KB" : bytes + " B";
+      $("payload-stats").textContent = `${count} доменов · ${sizeStr}`;
+    }
+    $("payload-editor").addEventListener("input", updatePayloadStats);
+
+    async function submitJob(contentType, body) {
+      const res = await apiRequest("POST", "/v1/jobs", {
+        headers: { "Content-Type": contentType },
+        body
+      });
+      if (res.json && res.json.job_id) {
+        upsertJob({ ID: res.json.job_id, Status: res.ok ? "queued" : "failed" });
+        selectJob(res.json.job_id);
+      } else {
+        const firstLog = $("log-list").firstElementChild;
+        if (firstLog) firstLog.classList.add("open");
+      }
+      return res;
+    }
+
+    $("btn-send-job").onclick = () => submitJob(state.contentType, $("payload-editor").value);
+
+    // =========================================================================
+    // Jobs History & Inspector
+    // =========================================================================
+    function upsertJob(job) {
+      const idx = state.jobs.findIndex(j => j.ID === job.ID);
+      if (idx >= 0) {
+        state.jobs[idx] = { ...state.jobs[idx], ...job };
+      } else {
+        state.jobs.unshift(job);
+      }
+      if (state.jobs.length > 20) state.jobs = state.jobs.slice(0, 20);
+      localStorage.setItem("dw_jobs", JSON.stringify(state.jobs));
+      renderJobsStrip();
+    }
+
+    function removeJob(id) {
+      state.jobs = state.jobs.filter(j => j.ID !== id);
+      localStorage.setItem("dw_jobs", JSON.stringify(state.jobs));
+      if (state.selectedJobId === id) {
+        state.selectedJobId = null;
+        state.selectedJobData = null;
+        stopOpenJobPolling();
+        renderInspector();
+        resetResultsView();
+      }
+      renderJobsStrip();
+    }
+
+    function clearAllJobs() {
+      state.jobs = [];
+      state.selectedJobId = null;
+      state.selectedJobData = null;
+      localStorage.removeItem("dw_jobs");
+      stopOpenJobPolling();
+      renderJobsStrip();
+      renderInspector();
+      resetResultsView();
+    }
+
+    function statusTagClass(status) {
+      switch (status) {
+        case "completed": return "green";
+        case "running": return "orange";
+        case "queued":
+        case "uploading": return "blue";
+        case "canceled": return "amber";
+        case "failed": return "red";
+        default: return "";
+      }
+    }
+
+    function renderJobsStrip() {
+      const strip = $("jobs-strip");
+      if (state.jobs.length === 0) {
+        strip.innerHTML = `<span style="font-size:12px;color:var(--text-light);">Запустите любой тест слева — созданные задачи появятся здесь</span>`;
+        return;
+      }
+      strip.innerHTML = "";
+      state.jobs.forEach(j => {
+        const chip = document.createElement("button");
+        chip.className = "job-chip" + (state.selectedJobId === j.ID ? " active" : "");
+        const isActive = j.Status === "running" || j.Status === "queued" || j.Status === "uploading";
+        const progress = j.Total ? `${j.Processed || 0}/${j.Total}` : "";
+        chip.innerHTML = `
+          <span class="dot ${isActive ? "pulse" : (j.Status === "completed" ? "ok" : (j.Status === "failed" ? "err" : ""))}"></span>
+          <span>#${j.ID}</span>
+          <span class="tag ${statusTagClass(j.Status)}">${escapeHtml(j.Status || "?")}</span>
+          ${progress ? `<span style="font-family:var(--mono);font-size:11px;color:var(--text-muted);">${progress}</span>` : ""}
+        `;
+        chip.onclick = () => selectJob(j.ID);
+        strip.appendChild(chip);
+      });
+    }
+
+    async function selectJob(id) {
+      state.selectedJobId = Number(id);
+      state.results = [];
+      $("param-after-seq").value = "0";
+      renderJobsStrip();
+      resetResultsView();
+      stopOpenJobPolling();
+      await fetchJobStatus(true, false);
+    }
+
+    $("btn-lookup-job").onclick = () => {
+      const val = Number($("lookup-job-id").value);
+      if (val > 0) {
+        selectJob(val);
+      } else {
+        apiRequest("GET", "/v1/jobs/" + encodeURIComponent($("lookup-job-id").value || "abc"));
+      }
+    };
+
+    $("btn-clear-jobs").onclick = clearAllJobs;
+
+    async function fetchJobStatus(autoFetchResultsOnDone = false, silent = false) {
+      if (!state.selectedJobId) return;
+      const res = await apiRequest("GET", `/v1/jobs/${state.selectedJobId}`, { silent });
+      if (res.status === 404) {
+        removeJob(state.selectedJobId);
+        return;
+      }
+      if (res.ok && res.json) {
+        const prevStatus = state.selectedJobData?.Status;
+        state.selectedJobData = res.json;
+        upsertJob(res.json);
+        renderInspector();
+
+        const isTerminal = !isNonPermanent(res.json.Status);
+        if (isTerminal) {
+          stopOpenJobPolling();
+          if (autoFetchResultsOnDone || (prevStatus && isNonPermanent(prevStatus))) {
+            loadResultsPage(0, false);
+          }
+        } else if (state.autoPoll) {
+          startOpenJobPolling();
+        }
+      } else {
+        stopOpenJobPolling();
+      }
+    }
+
+    // Автообновление открытой задачи: раз в 500 мс (полсекунды)
+    function startOpenJobPolling() {
+      if (state.openJobPollTimer) return;
+      state.openJobPollTimer = setInterval(() => {
+        if (state.selectedJobId && state.autoPoll) {
+          fetchJobStatus(true, true);
+        }
+      }, 500);
+    }
+
+    function stopOpenJobPolling() {
+      if (state.openJobPollTimer) {
+        clearInterval(state.openJobPollTimer);
+        state.openJobPollTimer = null;
+      }
+    }
+
+    // Автообновление всех задач с неперманентными статусами: раз в 1000 мс (секунду)
+    function startAllJobsPolling() {
+      if (state.allJobsPollTimer) return;
+      state.allJobsPollTimer = setInterval(async () => {
+        const activeJobs = state.jobs.filter(j => isNonPermanent(j.Status) && j.ID !== state.selectedJobId);
+        if (activeJobs.length === 0) return;
+
+        await Promise.all(activeJobs.map(async j => {
+          const res = await apiRequest("GET", `/v1/jobs/${j.ID}`, { silent: true });
+          if (res.status === 404) {
+            removeJob(j.ID);
+          } else if (res.ok && res.json) {
+            upsertJob(res.json);
+          }
+        }));
+      }, 1000);
+    }
+
+    function formatElapsed(createdAt, finishedAt) {
+      if (!createdAt) return "00:00.0";
+      const start = new Date(createdAt).getTime();
+      const end = finishedAt ? new Date(finishedAt).getTime() : Date.now();
+      const diff = Math.max(0, end - start) / 1000;
+      const mins = Math.floor(diff / 60).toString().padStart(2, "0");
+      const secs = (diff % 60).toFixed(1).padStart(4, "0");
+      return `${mins}:${secs}`;
+    }
+
+    function renderInspector() {
+      const box = $("inspector-box");
+      const j = state.selectedJobData;
+      if (!j) {
+        box.innerHTML = `<div class="empty-state">Выберите задачу для мониторинга.</div>`;
+        return;
+      }
+
+      const pct = j.Total > 0 ? Math.min(100, Math.round((j.Processed / j.Total) * 100)) : 0;
+      const fillClass = j.Status === "completed" ? "done" : (j.Status === "canceled" ? "canceled" : (j.Status === "failed" ? "failed" : ""));
+      const elapsed = formatElapsed(j.CreatedAt, j.FinishedAt);
+
+      box.innerHTML = `
+        <div class="inspector-top">
+          <div class="job-id-heading">
+            <span>Задача #${j.ID}</span>
+            <span class="tag ${statusTagClass(j.Status)}" style="font-size:12px;padding:3px 9px;">${escapeHtml(j.Status)}</span>
+          </div>
+          <div class="timer-badge" id="job-elapsed-timer">⏱ ${elapsed}</div>
+        </div>
+
+        <div class="progress-wrap">
+          <div class="progress-labels">
+            <span>Прогресс проверки</span>
+            <span>${j.Processed} / ${j.Total} (${pct}%)</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill ${fillClass}" style="width:${pct}%"></div>
+          </div>
+        </div>
+
+        <div class="meta-grid">
+          <div class="meta-cell">
+            <div class="meta-label">Created At</div>
+            <div class="meta-val">${j.CreatedAt ? new Date(j.CreatedAt).toLocaleTimeString() : "—"}</div>
+          </div>
+          <div class="meta-cell">
+            <div class="meta-label">Finished At</div>
+            <div class="meta-val">${j.FinishedAt ? new Date(j.FinishedAt).toLocaleTimeString() : "Выполняется..."}</div>
+          </div>
+          <div class="meta-cell">
+            <div class="meta-label">Error Reason</div>
+            <div class="meta-val">${escapeHtml(j.ErrorReason || "—")}</div>
+          </div>
+        </div>
+
+        <div class="inspector-actions">
+          <button class="btn btn-sm" id="btn-refresh-job">🔄 Обновить (GET)</button>
+          <button class="btn btn-orange-soft btn-sm" id="btn-fetch-results-now">📊 Результаты (GET /results)</button>
+          <button class="btn btn-danger-soft btn-sm" id="btn-cancel-job">🛑 Отменить (DELETE)</button>
+          <label class="switch-label">
+            <input type="checkbox" id="chk-autopoll" ${state.autoPoll ? "checked" : ""} />
+            Автообновление (0.5с)
+          </label>
+        </div>
+      `;
+
+      $("btn-refresh-job").onclick = () => fetchJobStatus(false, false);
+      $("btn-fetch-results-now").onclick = () => loadResultsPage(Number($("param-after-seq").value) || 0, false);
+      $("btn-cancel-job").onclick = async () => {
+        await apiRequest("DELETE", `/v1/jobs/${j.ID}`);
+        await fetchJobStatus(true, false);
+      };
+      $("chk-autopoll").onchange = e => {
+        state.autoPoll = e.target.checked;
+        if (state.autoPoll && isNonPermanent(j.Status)) {
+          startOpenJobPolling();
+        } else {
+          stopOpenJobPolling();
+        }
+      };
+    }
+
+    // Live timer update while running
+    setInterval(() => {
+      const el = $("job-elapsed-timer");
+      const j = state.selectedJobData;
+      if (el && j && !j.FinishedAt) {
+        el.textContent = "⏱ " + formatElapsed(j.CreatedAt, null);
+      }
+    }, 200);
+
+    // =========================================================================
+    // Results Fetching & Rendering
+    // =========================================================================
+    function resetResultsView() {
+      $("results-count-tag").textContent = "0 записей";
+      $("results-stats").style.display = "none";
+      $("filter-bar").style.display = "none";
+      $("results-table-wrap").innerHTML = `<div class="empty-state">Нажмите «Загрузить страницу» после завершения задачи.</div>`;
+    }
+
+    async function loadResultsPage(afterSeq, append = false) {
+      if (!state.selectedJobId) return;
+      const limit = Number($("param-limit").value) || 25;
+      const res = await apiRequest("GET", `/v1/jobs/${state.selectedJobId}/results?after_seq=${afterSeq}&limit=${limit}`);
+      if (!res.ok) {
+        const firstLog = $("log-list").firstElementChild;
+        if (firstLog) firstLog.classList.add("open");
+        return;
+      }
+      const rows = Array.isArray(res.json) ? res.json : [];
+      if (append) {
+        const existingSeqs = new Set(state.results.map(r => r.Seq));
+        rows.forEach(r => { if (!existingSeqs.has(r.Seq)) state.results.push(r); });
+      } else {
+        state.results = rows;
+      }
+      renderResults();
+    }
+
+    async function loadAllResults() {
+      if (!state.selectedJobId) return;
+      state.results = [];
+      let after = 0;
+      for (let page = 0; page < 15; page++) {
+        const res = await apiRequest("GET", `/v1/jobs/${state.selectedJobId}/results?after_seq=${after}&limit=100`);
+        if (!res.ok || !Array.isArray(res.json) || res.json.length === 0) break;
+        state.results.push(...res.json);
+        after = res.json[res.json.length - 1].Seq;
+        if (res.json.length < 100) break;
+      }
+      $("param-after-seq").value = after;
+      renderResults();
+    }
+
+    $("btn-load-results").onclick = () => loadResultsPage(Number($("param-after-seq").value) || 0, false);
+    $("btn-next-page").onclick = () => {
+      const lastSeq = state.results.length > 0 ? state.results[state.results.length - 1].Seq : 0;
+      $("param-after-seq").value = lastSeq;
+      loadResultsPage(lastSeq, false);
+    };
+    $("btn-load-all").onclick = loadAllResults;
+
+    document.querySelectorAll("[data-filter]").forEach(btn => {
+      btn.onclick = () => {
+        state.resultsFilter = btn.dataset.filter;
+        document.querySelectorAll("[data-filter]").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        renderResults();
+      };
+    });
+    $("filter-search").addEventListener("input", e => {
+      state.resultsSearch = e.target.value.trim().toLowerCase();
+      renderResults();
+    });
+
+    function outcomeBadgeClass(outcome) {
+      if (outcome === "response_received") return "green";
+      if (outcome === "timeout" || outcome === "canceled") return "amber";
+      return "red";
+    }
+
+    function renderResults() {
+      const rows = state.results;
+      $("results-count-tag").textContent = `${rows.length} записей`;
+
+      if (rows.length === 0) {
+        resetResultsView();
+        $("results-table-wrap").innerHTML = `<div class="empty-state">Нет записей для выбранного диапазона (after_seq).</div>`;
+        return;
+      }
+
+      // Stats
+      const okCount = rows.filter(r => r.Outcome === "response_received").length;
+      const timeoutCount = rows.filter(r => r.Outcome === "timeout").length;
+      const errCount = rows.length - okCount - timeoutCount;
+      const avgMs = Math.round(rows.reduce((acc, r) => acc + (r.Duration || 0), 0) / rows.length / 1e6);
+
+      $("results-stats").style.display = "flex";
+      $("results-stats").innerHTML = `
+        <div class="stat-pill"><span class="dot ok"></span> Доступны: <b>${okCount}</b></div>
+        <div class="stat-pill"><span class="dot" style="background:var(--amber);"></span> Таймауты: <b>${timeoutCount}</b></div>
+        <div class="stat-pill"><span class="dot err"></span> Ошибки (DNS/TLS/Connect): <b>${errCount}</b></div>
+        <div class="stat-pill">⏱ Среднее время: <b>${avgMs} ms</b></div>
+      `;
+      $("filter-bar").style.display = "flex";
+
+      const filtered = rows.filter(r => {
+        if (state.resultsFilter === "ok" && r.Outcome !== "response_received") return false;
+        if (state.resultsFilter === "err" && r.Outcome === "response_received") return false;
+        if (state.resultsSearch && !r.Domain.toLowerCase().includes(state.resultsSearch)) return false;
+        return true;
+      });
+
+      const tableHTML = `
+        <table>
+          <thead>
+            <tr>
+              <th>Seq</th>
+              <th>Домен</th>
+              <th>Outcome</th>
+              <th>HTTP</th>
+              <th>Время</th>
+              <th>Remote IP</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${filtered.map(r => {
+              const durMs = Math.round((r.Duration || 0) / 1e6);
+              return `
+                <tr>
+                  <td style="color:var(--text-light);">${r.Seq}</td>
+                  <td style="font-weight:600;">${escapeHtml(r.Domain)}</td>
+                  <td><span class="tag ${outcomeBadgeClass(r.Outcome)}">${escapeHtml(r.Outcome)}</span></td>
+                  <td>${r.HTTPStatus || "—"}</td>
+                  <td>${durMs} ms</td>
+                  <td style="color:var(--text-muted);">${escapeHtml(r.RemoteIP || "—")}</td>
+                </tr>
+              `;
+            }).join("")}
+          </tbody>
+        </table>
+      `;
+      $("results-table-wrap").innerHTML = tableHTML;
+    }
+
+    $("btn-clear-logs").onclick = () => {
+      $("log-list").innerHTML = `<div class="empty-state" style="padding:14px;">Журнал очищен.</div>`;
+    };
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    // =========================================================================
+    // Init
+    // =========================================================================
+    renderPresets();
+    loadPresetIntoEditor(LOAD_PRESETS[0]);
+    renderJobsStrip();
+    startAllJobsPolling();
+    if (state.jobs.length > 0) {
+      selectJob(state.jobs[0].ID);
+    }
+    checkLive();
+    checkReady();
+  </script>
+</body>
+</html>
