@@ -6,7 +6,9 @@ import (
 	"domainwatch/internal/service"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
+	"mime"
 	"net/http"
 	"strconv"
 )
@@ -150,5 +152,67 @@ func (h *Handler) getResults(w http.ResponseWriter, r *http.Request) {
 
 	if err = json.NewEncoder(w).Encode(measurements); err != nil {
 		slog.Error("failed to write job results response", "error", err)
+	}
+}
+
+const maxRequestNDJSONBytes = 8 << 20
+const maxRequestJSONBytes = 32 << 10
+
+var errInvalidNDJSON = errors.New("invalid NDJSON")
+var errInvalidJSON = errors.New("invalid JSON")
+
+func (h *Handler) createJob(w http.ResponseWriter, r *http.Request) {
+	mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if err != nil {
+		http.Error(w, "expected application/x-ndjson", http.StatusUnsupportedMediaType)
+		return
+	}
+
+	var source service.TargetSource
+	switch mediaType {
+	case "application/json":
+		r.Body = http.MaxBytesReader(w, r.Body, maxRequestJSONBytes)
+		source = &jsonSource{
+			reader: r.Body,
+		}
+	case "application/x-ndjson":
+		r.Body = http.MaxBytesReader(w, r.Body, maxRequestNDJSONBytes)
+		source = &ndjsonSource{
+			reader: r.Body,
+		}
+	default:
+		http.Error(w, "expected application/x-ndjson or application/json", http.StatusUnsupportedMediaType)
+		return
+	}
+
+	jobID, err := h.service.StartJob(r.Context(), source)
+	if err != nil {
+		status, message := http.StatusInternalServerError, "internal error"
+		var maxErr *http.MaxBytesError
+		if errors.As(err, &maxErr) {
+			status, message = http.StatusRequestEntityTooLarge, "request too large"
+		} else if errors.Is(err, errInvalidNDJSON) || errors.Is(err, domain.ErrInvalidDomain) || errors.Is(err, errInvalidJSON) {
+			status, message = http.StatusBadRequest, "invalid input"
+		} else {
+			slog.Error("failed to start job", "job_id", jobID, "error", err)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(status)
+		if encodeErr := json.NewEncoder(w).Encode(struct {
+			Error string `json:"error"`
+			JobID int64  `json:"job_id,omitempty"`
+		}{message, jobID}); encodeErr != nil {
+			slog.Error("failed to write response", "error", encodeErr)
+		}
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Location", fmt.Sprintf("/v1/jobs/%d", jobID))
+	w.WriteHeader(http.StatusAccepted)
+
+	if err = json.NewEncoder(w).Encode(JobIdResponse{jobID}); err != nil {
+		slog.Error("failed to write response", "error", err)
+		return
 	}
 }

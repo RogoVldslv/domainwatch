@@ -72,6 +72,41 @@ func TestCreateJob(t *testing.T) {
 	}
 }
 
+func TestCreateJobJSON(t *testing.T) {
+	var received []domain.Target
+	fake := fakeService{start: func(ctx context.Context, source service.TargetSource) (int64, error) {
+		output := make(chan domain.Target)
+		done := make(chan error, 1)
+		go func() {
+			err := source.ReadTargets(ctx, output)
+			close(output)
+			done <- err
+		}()
+		for target := range output {
+			received = append(received, target)
+		}
+		return 42, <-done
+	}}
+	req := httptest.NewRequest(http.MethodPost, "/v1/jobs", strings.NewReader(`{"domains":["example.com","google.com"]}`))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	New(fake).Routes().ServeHTTP(rec, req)
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("status = %d, want 202, body = %s", rec.Code, rec.Body.String())
+	}
+	var response JobIdResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &response); err != nil {
+		t.Fatal(err)
+	}
+	if response.JobID != 42 {
+		t.Errorf("job id = %d, want 42", response.JobID)
+	}
+	want := []domain.Target{{Domain: "example.com", Seq: 1}, {Domain: "google.com", Seq: 2}}
+	if !reflect.DeepEqual(received, want) {
+		t.Errorf("targets = %+v, want %+v", received, want)
+	}
+}
+
 func TestNDJSONInvalidAndCanceled(t *testing.T) {
 	t.Run("invalid JSON", func(t *testing.T) {
 		source := ndjsonSource{reader: strings.NewReader("{invalid}\n")}
@@ -83,6 +118,29 @@ func TestNDJSONInvalidAndCanceled(t *testing.T) {
 		ctx, cancel := context.WithCancel(context.Background())
 		cancel()
 		source := ndjsonSource{reader: strings.NewReader("{\"domain\":\"example.com\"}\n")}
+		if err := source.ReadTargets(ctx, make(chan domain.Target)); !errors.Is(err, context.Canceled) {
+			t.Fatalf("error = %v, want context canceled", err)
+		}
+	})
+}
+
+func TestJSONSource(t *testing.T) {
+	t.Run("empty input", func(t *testing.T) {
+		source := jsonSource{reader: strings.NewReader(`{"domains":[]}`)}
+		if err := source.ReadTargets(context.Background(), make(chan domain.Target, 1)); err == nil {
+			t.Fatal("expected an error on empty input")
+		}
+	})
+	t.Run("invalid syntax", func(t *testing.T) {
+		source := jsonSource{reader: strings.NewReader(`{invalid}`)}
+		if err := source.ReadTargets(context.Background(), make(chan domain.Target, 1)); err == nil {
+			t.Fatal("expected an error on invalid syntax")
+		}
+	})
+	t.Run("canceled while sending", func(t *testing.T) {
+		ctx, cancel := context.WithCancel(context.Background())
+		cancel()
+		source := jsonSource{reader: strings.NewReader(`{"domains":["example.com"]}`)}
 		if err := source.ReadTargets(ctx, make(chan domain.Target)); !errors.Is(err, context.Canceled) {
 			t.Fatalf("error = %v, want context canceled", err)
 		}
@@ -102,11 +160,14 @@ func TestCreateJobInputErrors(t *testing.T) {
 		name, contentType, body string
 		status                  int
 	}{
-		{"unsupported format", "application/json", `{}`, http.StatusUnsupportedMediaType},
-		{"invalid JSON", "application/x-ndjson", `{broken}`, http.StatusBadRequest},
-		{"empty input", "application/x-ndjson", "", http.StatusBadRequest},
+		{"unsupported format", "text/plain", `{}`, http.StatusUnsupportedMediaType},
+		{"invalid NDJSON", "application/x-ndjson", `{broken}`, http.StatusBadRequest},
+		{"empty NDJSON", "application/x-ndjson", "", http.StatusBadRequest},
 		{"line too long", "application/x-ndjson", strings.Repeat("x", maxLineBytes+10), http.StatusBadRequest},
-		{"request too large", "application/x-ndjson", strings.Repeat(`{"domain":"`+strings.Repeat("a", 4000)+`"}`+"\n", maxRequestBytes/4014+2), http.StatusRequestEntityTooLarge},
+		{"request too large NDJSON", "application/x-ndjson", strings.Repeat(`{"domain":"`+strings.Repeat("a", 4000)+`"}`+"\n", maxRequestNDJSONBytes/4014+2), http.StatusRequestEntityTooLarge},
+		{"request too large JSON", "application/json", `{"domains":["` + strings.Repeat("a", maxRequestJSONBytes+10) + `"]}`, http.StatusRequestEntityTooLarge},
+		{"invalid JSON", "application/json", `{broken}`, http.StatusBadRequest},
+		{"empty JSON", "application/json", `{"domains":[]}`, http.StatusBadRequest},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			req := httptest.NewRequest(http.MethodPost, "/v1/jobs", strings.NewReader(tc.body))
