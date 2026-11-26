@@ -11,6 +11,11 @@ import (
 	"domainwatch/internal/domain"
 )
 
+type jobControl struct {
+	cancel context.CancelFunc
+	done   chan struct{}
+}
+
 type Service struct {
 	checker      Checker
 	storage      Storage
@@ -21,9 +26,9 @@ type Service struct {
 	stopping     bool
 	wg           sync.WaitGroup
 	done         chan struct{}
-	jobCancels   map[int64]context.CancelFunc
-	runningSlots chan struct{} // для проверки свободного места на выполнение джобы
-	queuedSlots  chan struct{} // для проверки свободного места в очереди джобов
+	jobCancels   map[int64]jobControl // управление отменой
+	runningSlots chan struct{}        // для проверки свободного места на выполнение джобы
+	queuedSlots  chan struct{}        // для проверки свободного места в очереди джобов
 }
 
 func (s *Service) GetMeasurements(ctx context.Context, jobID, afterSeq int64, limit int) ([]domain.Measurement, error) {
@@ -47,7 +52,7 @@ func New(checker Checker, storage Storage, runner Runner, maxParallelJobs int, m
 		ctx:          ctx,
 		cancel:       cancel,
 		done:         make(chan struct{}),
-		jobCancels:   make(map[int64]context.CancelFunc),
+		jobCancels:   make(map[int64]jobControl),
 		runningSlots: make(chan struct{}, maxParallelJobs),
 		queuedSlots:  make(chan struct{}, maxQueuedJobs),
 	}
@@ -97,12 +102,15 @@ func (s *Service) StartJob(ctx context.Context, source TargetSource) (int64, err
 
 	jobCtx, cancelJob := context.WithCancel(s.ctx)
 
+	ctrlJob := jobControl{cancel: cancelJob, done: make(chan struct{})}
+
 	s.mu.Lock()
-	s.jobCancels[job.ID] = cancelJob
+	s.jobCancels[job.ID] = ctrlJob
 	s.mu.Unlock()
 
 	go func() {
 		defer s.wg.Done()
+		defer close(ctrlJob.done)
 
 		defer func() {
 			s.mu.Lock()
@@ -162,12 +170,16 @@ func (s *Service) GetJob(ctx context.Context, jobID int64) (domain.Job, error) {
 
 func (s *Service) CancelJob(ctx context.Context, jobID int64) error {
 	s.mu.Lock()
-	cancelFunc, ok := s.jobCancels[jobID]
+	jobController, ok := s.jobCancels[jobID]
 	s.mu.Unlock()
 
 	if ok {
-		cancelFunc()
-		return nil
+		jobController.cancel()
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-jobController.done: // джоба завершилась
+		}
 	}
 
 	job, err := s.storage.GetJob(ctx, jobID)

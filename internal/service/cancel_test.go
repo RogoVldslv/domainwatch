@@ -22,9 +22,12 @@ func TestCancelJob(t *testing.T) {
 	t.Run("sends cancellation signal", func(t *testing.T) {
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
-		svc := New(nil, nil, nil, 1, 5)
+		done := make(chan struct{})
+		close(done)
+		storage := cancelTestStorage{job: domain.Job{Status: domain.JobCanceled}}
+		svc := New(nil, storage, nil, 1, 5)
 		defer svc.cancel()
-		svc.jobCancels[42] = cancel
+		svc.jobCancels[42] = jobControl{cancel: cancel, done: done}
 		if err := svc.CancelJob(context.Background(), 42); err != nil {
 			t.Fatal(err)
 		}
