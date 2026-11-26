@@ -135,7 +135,8 @@ func (s *Service) StartJob(ctx context.Context, source TargetSource) (int64, err
 		}()
 
 		if err := s.runStoredJob(jobCtx, job.ID, s.runner); err != nil {
-			slog.Error("job execution failed", "job_id", job.ID, "error", err)
+			op := "service.StartJob"
+			slog.Error("job execution failed", "op", op, "job_id", job.ID, "error", err)
 		}
 
 	}()

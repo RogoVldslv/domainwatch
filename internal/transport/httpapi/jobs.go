@@ -37,6 +37,7 @@ func New(jobService JobService) *Handler {
 }
 
 func (h *Handler) getJob(w http.ResponseWriter, r *http.Request) {
+	op := "httpapi.getJob"
 	idText := r.PathValue("id")
 	id, err := strconv.ParseInt(idText, 10, 64)
 	if err != nil || id <= 0 {
@@ -48,6 +49,7 @@ func (h *Handler) getJob(w http.ResponseWriter, r *http.Request) {
 		if errors.Is(err, domain.ErrJobNotFound) {
 			http.Error(w, "not found", http.StatusNotFound)
 		} else {
+			slog.Error("failed to get job", "op", op, "job_id", id, "error", err)
 			http.Error(w, "internal error", http.StatusInternalServerError)
 		}
 		return
@@ -56,12 +58,13 @@ func (h *Handler) getJob(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 
 	if err = json.NewEncoder(w).Encode(job); err != nil {
-		slog.Error("failed to write job response", "error", err)
+		slog.Error("failed to write job response", "op", op, "job_id", id, "error", err)
 	}
 
 }
 
 func (h *Handler) cancelJob(w http.ResponseWriter, r *http.Request) {
+	op := "httpapi.cancelJob"
 	idText := r.PathValue("id")
 	id, err := strconv.ParseInt(idText, 10, 64)
 	if err != nil || id <= 0 {
@@ -77,8 +80,8 @@ func (h *Handler) cancelJob(w http.ResponseWriter, r *http.Request) {
 		} else if errors.Is(err, domain.ErrJobNotCancelable) {
 			http.Error(w, "job cannot be canceled", http.StatusConflict)
 		} else {
+			slog.Error("failed to cancel job", "op", op, "job_id", id, "error", err)
 			http.Error(w, "internal error", http.StatusInternalServerError)
-			slog.Error("failed to cancel job", "error", err)
 		}
 		return
 	}
@@ -88,13 +91,15 @@ func (h *Handler) cancelJob(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) live(w http.ResponseWriter, r *http.Request) {
+	op := "httpapi.live"
 	w.WriteHeader(http.StatusOK)
 	if _, err := w.Write([]byte("I am alive")); err != nil {
-		slog.Error("failed to write response", "error", err)
+		slog.Error("failed to write response", "op", op, "error", err)
 	}
 }
 
 func (h *Handler) ready(w http.ResponseWriter, r *http.Request) {
+	op := "httpapi.ready"
 	err := h.service.Ready(r.Context())
 	if err != nil {
 		http.Error(w, "not ready", http.StatusServiceUnavailable)
@@ -104,11 +109,12 @@ func (h *Handler) ready(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 
 	if _, err := w.Write([]byte("ready")); err != nil {
-		slog.Error("failed to write response", "error", err)
+		slog.Error("failed to write response", "op", op, "error", err)
 	}
 }
 
 func (h *Handler) getResults(w http.ResponseWriter, r *http.Request) {
+	op := "httpapi.getResults"
 	idText := r.PathValue("id")
 	id, err := strconv.ParseInt(idText, 10, 64)
 	if err != nil || id <= 0 {
@@ -142,8 +148,8 @@ func (h *Handler) getResults(w http.ResponseWriter, r *http.Request) {
 		} else if errors.Is(err, domain.ErrResultsNotReady) {
 			http.Error(w, "results not ready", http.StatusConflict)
 		} else {
+			slog.Error("failed to get measurements", "op", op, "job_id", id, "error", err)
 			http.Error(w, "internal error", http.StatusInternalServerError)
-			slog.Error("failed to get measurements", "error", err)
 		}
 		return
 	}
@@ -151,7 +157,7 @@ func (h *Handler) getResults(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 
 	if err = json.NewEncoder(w).Encode(measurements); err != nil {
-		slog.Error("failed to write job results response", "error", err)
+		slog.Error("failed to write job results response", "op", op, "job_id", id, "error", err)
 	}
 }
 
@@ -162,6 +168,7 @@ var errInvalidNDJSON = errors.New("invalid NDJSON")
 var errInvalidJSON = errors.New("invalid JSON")
 
 func (h *Handler) createJob(w http.ResponseWriter, r *http.Request) {
+	op := "httpapi.createJob"
 	mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if err != nil {
 		http.Error(w, "expected application/x-ndjson", http.StatusUnsupportedMediaType)
@@ -196,7 +203,7 @@ func (h *Handler) createJob(w http.ResponseWriter, r *http.Request) {
 		} else if errors.Is(err, domain.ErrQueueFull) {
 			status, message = http.StatusServiceUnavailable, "job queue is full"
 		} else {
-			slog.Error("failed to start job", "job_id", jobID, "error", err)
+			slog.Error("failed to start job", "op", op, "job_id", jobID, "error", err)
 		}
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(status)
@@ -204,7 +211,7 @@ func (h *Handler) createJob(w http.ResponseWriter, r *http.Request) {
 			Error string `json:"error"`
 			JobID int64  `json:"job_id,omitempty"`
 		}{message, jobID}); encodeErr != nil {
-			slog.Error("failed to write response", "error", encodeErr)
+			slog.Error("failed to write response", "op", op, "job_id", jobID, "error", encodeErr)
 		}
 		return
 	}
@@ -214,7 +221,7 @@ func (h *Handler) createJob(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusAccepted)
 
 	if err = json.NewEncoder(w).Encode(JobIdResponse{jobID}); err != nil {
-		slog.Error("failed to write response", "error", err)
+		slog.Error("failed to write response", "op", op, "job_id", jobID, "error", err)
 		return
 	}
 }
