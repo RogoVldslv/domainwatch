@@ -29,7 +29,7 @@ func TestMeasurementPages(t *testing.T) {
 			if err := storage.SaveMeasurements(ctx, measurements); err != nil {
 				t.Fatal(err)
 			}
-			svc := service.New(nil, storage, nil)
+			svc := service.New(nil, storage, nil, 1, 5)
 			defer svc.Close(ctx)
 			if _, err := svc.GetMeasurements(ctx, job.ID, 0, 2); !errors.Is(err, domain.ErrResultsNotReady) {
 				t.Fatalf("running: %v", err)

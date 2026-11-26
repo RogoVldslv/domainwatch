@@ -41,7 +41,7 @@ func TestImportTargetsBatchSizes(t *testing.T) {
 				targets <- domain.Target{JobID: 42, Seq: int64(i), Domain: "example.com"}
 			}
 			close(targets)
-			if err := New(nil, storage, nil).importTargets(context.Background(), 42, targets); err != nil {
+			if err := New(nil, storage, nil, 1, 5).importTargets(context.Background(), 42, targets); err != nil {
 				t.Fatal(err)
 			}
 			if len(saved) != count {
@@ -70,7 +70,7 @@ func TestImportTargetsStopsOnStorageError(t *testing.T) {
 		targets <- domain.Target{JobID: 1, Seq: int64(i + 1), Domain: "example.com"}
 	}
 	close(targets)
-	err := New(nil, storage, nil).importTargets(context.Background(), 1, targets)
+	err := New(nil, storage, nil, 1, 5).importTargets(context.Background(), 1, targets)
 	if !errors.Is(err, want) || calls != 1 || len(targets) != 1 {
 		t.Fatalf("error = %v, calls = %d, remaining = %d", err, calls, len(targets))
 	}
@@ -86,7 +86,7 @@ func TestImportTargetsAssignsJobID(t *testing.T) {
 	targets := make(chan domain.Target, 1)
 	targets <- domain.Target{JobID: 2, Seq: 1, Domain: "example.com"}
 	close(targets)
-	if err := New(nil, storage, nil).importTargets(context.Background(), 1, targets); err != nil {
+	if err := New(nil, storage, nil, 1, 5).importTargets(context.Background(), 1, targets); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -95,7 +95,7 @@ func TestImportTargetsCancellation(t *testing.T) {
 	storage := importTestStorage{saveTargets: func(context.Context, []domain.Target) error { t.Error("unexpected save"); return nil }}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if err := New(nil, storage, nil).importTargets(ctx, 1, make(chan domain.Target)); !errors.Is(err, context.Canceled) {
+	if err := New(nil, storage, nil, 1, 5).importTargets(ctx, 1, make(chan domain.Target)); !errors.Is(err, context.Canceled) {
 		t.Fatalf("error = %v", err)
 	}
 }

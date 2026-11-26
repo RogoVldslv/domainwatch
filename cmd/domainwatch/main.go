@@ -47,7 +47,7 @@ func run() error {
 		pool.Close()
 		return err
 	}
-	svc := service.New(checker, postgresql.New(pool), workers)
+	svc := service.New(checker, postgresql.New(pool), workers, cfg.MaxParallelJobs, cfg.MaxQueuedJobs)
 	server := &http.Server{
 		Addr:              "127.0.0.1:8080",
 		Handler:           httpapi.New(svc).Routes(),

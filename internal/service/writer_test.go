@@ -73,7 +73,7 @@ func TestWriterSavesFullAndFinalBatch(t *testing.T) {
 		results <- domain.Measurement{Seq: i, JobID: 42}
 	}
 	close(results)
-	if err := New(nil, storage, nil).writeMeasurements(context.Background(), results, 2, time.Hour); err != nil {
+	if err := New(nil, storage, nil, 1, 5).writeMeasurements(context.Background(), results, 2, time.Hour); err != nil {
 		t.Fatal(err)
 	}
 	want := [][]domain.Measurement{{{Seq: 1, JobID: 42}, {Seq: 2, JobID: 42}}, {{Seq: 3, JobID: 42}}}
@@ -93,7 +93,7 @@ func TestWriterSavesPartialBatchOnTimer(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 	done := make(chan error, 1)
-	go func() { done <- New(nil, storage, nil).writeMeasurements(ctx, results, 2, 10*time.Millisecond) }()
+	go func() { done <- New(nil, storage, nil, 1, 5).writeMeasurements(ctx, results, 2, 10*time.Millisecond) }()
 	select {
 	case batch := <-saved:
 		if len(batch) != 1 || batch[0].Seq != 1 {
@@ -120,7 +120,7 @@ func TestWriterDoesNotSaveEmptyBatch(t *testing.T) {
 	}}
 	results := make(chan domain.Measurement)
 	close(results)
-	if err := New(nil, storage, nil).writeMeasurements(context.Background(), results, 2, time.Second); err != nil {
+	if err := New(nil, storage, nil, 1, 5).writeMeasurements(context.Background(), results, 2, time.Second); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -146,7 +146,7 @@ func TestWriterReturnsStorageError(t *testing.T) {
 			}
 			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 			defer cancel()
-			if err := New(nil, storage, nil).writeMeasurements(ctx, results, tt.batchSize, tt.interval); !errors.Is(err, want) {
+			if err := New(nil, storage, nil, 1, 5).writeMeasurements(ctx, results, tt.batchSize, tt.interval); !errors.Is(err, want) {
 				t.Fatalf("error = %v, want %v", err, want)
 			}
 		})
@@ -165,7 +165,7 @@ func TestWriterCancellationDuringSave(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	done := make(chan error, 1)
-	go func() { done <- New(nil, storage, nil).writeMeasurements(ctx, results, 1, time.Hour) }()
+	go func() { done <- New(nil, storage, nil, 1, 5).writeMeasurements(ctx, results, 1, time.Hour) }()
 	select {
 	case <-started:
 	case <-time.After(3 * time.Second):
@@ -187,7 +187,7 @@ func TestWriterRejectsInvalidSettings(t *testing.T) {
 		size     int
 		interval time.Duration
 	}{{0, time.Second}, {-1, time.Second}, {1, 0}, {1, -time.Second}} {
-		if err := New(nil, nil, nil).writeMeasurements(context.Background(), nil, tt.size, tt.interval); err == nil {
+		if err := New(nil, nil, nil, 1, 5).writeMeasurements(context.Background(), nil, tt.size, tt.interval); err == nil {
 			t.Errorf("size %d, interval %v: expected error", tt.size, tt.interval)
 		}
 	}

@@ -12,16 +12,18 @@ import (
 )
 
 type Service struct {
-	checker    Checker
-	storage    Storage
-	runner     Runner
-	ctx        context.Context
-	cancel     context.CancelFunc
-	mu         sync.Mutex
-	stopping   bool
-	wg         sync.WaitGroup
-	done       chan struct{}
-	jobCancels map[int64]context.CancelFunc
+	checker      Checker
+	storage      Storage
+	runner       Runner
+	ctx          context.Context
+	cancel       context.CancelFunc
+	mu           sync.Mutex
+	stopping     bool
+	wg           sync.WaitGroup
+	done         chan struct{}
+	jobCancels   map[int64]context.CancelFunc
+	runningSlots chan struct{} // для проверки свободного места на выполнение джобы
+	queuedSlots  chan struct{} // для проверки свободного места в очереди джобов
 }
 
 func (s *Service) GetMeasurements(ctx context.Context, jobID, afterSeq int64, limit int) ([]domain.Measurement, error) {
@@ -31,9 +33,24 @@ func (s *Service) GetMeasurements(ctx context.Context, jobID, afterSeq int64, li
 	return s.storage.GetMeasurements(ctx, jobID, afterSeq, limit)
 }
 
-func New(checker Checker, storage Storage, runner Runner) *Service {
+func New(checker Checker, storage Storage, runner Runner, maxParallelJobs int, maxQueuedJobs int) *Service {
+	if maxParallelJobs <= 0 {
+		maxParallelJobs = 1
+	}
+	if maxQueuedJobs <= 0 {
+		maxQueuedJobs = 5
+	}
 	ctx, cancel := context.WithCancel(context.Background())
-	return &Service{checker: checker, storage: storage, runner: runner, ctx: ctx, cancel: cancel, done: make(chan struct{}), jobCancels: make(map[int64]context.CancelFunc)}
+	return &Service{checker: checker,
+		storage:      storage,
+		runner:       runner,
+		ctx:          ctx,
+		cancel:       cancel,
+		done:         make(chan struct{}),
+		jobCancels:   make(map[int64]context.CancelFunc),
+		runningSlots: make(chan struct{}, maxParallelJobs),
+		queuedSlots:  make(chan struct{}, maxQueuedJobs),
+	}
 }
 
 // StartJob создаёт job импортирует цели и запускает проверку в фоне при ошибке после создания возвращает id job вместе с ошибкой
@@ -46,12 +63,23 @@ func (s *Service) StartJob(ctx context.Context, source TargetSource) (int64, err
 		s.mu.Unlock()
 		return 0, errors.New("start job: service is stopping")
 	}
+
+	select {
+	case s.queuedSlots <- struct{}{}:
+		// Место в очереди есть дём дальше
+	default:
+		// Мест нет, выходим с ошибкой
+		s.mu.Unlock()
+		return 0, domain.ErrQueueFull
+	}
+
 	s.wg.Add(1)
 	s.mu.Unlock()
 	started := false
 	defer func() {
 		if !started {
 			s.wg.Done()
+			<-s.queuedSlots
 		}
 	}()
 
@@ -82,6 +110,20 @@ func (s *Service) StartJob(ctx context.Context, source TargetSource) (int64, err
 			s.mu.Unlock()
 
 			cancelJob()
+		}()
+
+		select {
+		case <-jobCtx.Done():
+			<-s.queuedSlots
+			cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(s.ctx), 5*time.Second)
+			defer cancel()
+			_ = s.storage.FinishJob(cleanupCtx, job.ID, domain.JobQueued, domain.JobCanceled, "canceled")
+			return
+		case s.runningSlots <- struct{}{}:
+			<-s.queuedSlots
+		}
+		defer func() {
+			<-s.runningSlots
 		}()
 
 		if err := s.runStoredJob(jobCtx, job.ID, s.runner); err != nil {

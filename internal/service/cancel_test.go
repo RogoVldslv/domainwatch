@@ -22,7 +22,7 @@ func TestCancelJob(t *testing.T) {
 	t.Run("sends cancellation signal", func(t *testing.T) {
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
-		svc := New(nil, nil, nil)
+		svc := New(nil, nil, nil, 1, 5)
 		defer svc.cancel()
 		svc.jobCancels[42] = cancel
 		if err := svc.CancelJob(context.Background(), 42); err != nil {
@@ -46,7 +46,7 @@ func TestCancelJob(t *testing.T) {
 		{"not found", "", domain.ErrJobNotFound, domain.ErrJobNotFound},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			svc := New(nil, cancelTestStorage{job: domain.Job{Status: tc.status}, err: tc.storageErr}, nil)
+			svc := New(nil, cancelTestStorage{job: domain.Job{Status: tc.status}, err: tc.storageErr}, nil, 1, 5)
 			defer svc.cancel()
 			if err := svc.CancelJob(context.Background(), 42); !errors.Is(err, tc.want) {
 				t.Fatalf("CancelJob error = %v, want %v", err, tc.want)

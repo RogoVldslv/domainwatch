@@ -8,4 +8,5 @@ var (
 	ErrMeasurementNotFound = errors.New("measurement not found")
 	ErrResultsNotReady     = errors.New("job has not finished")
 	ErrInvalidDomain       = errors.New("invalid domain")
+	ErrQueueFull           = errors.New("job queue is full")
 )

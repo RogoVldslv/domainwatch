@@ -41,7 +41,7 @@ func TestCancelJobStopsOnlyRequestedJob(t *testing.T) {
 		t.Fatal(err)
 	}
 	started := make(chan int64, 2)
-	svc := service.New(cancelTestChecker{started}, storage, pool)
+	svc := service.New(cancelTestChecker{started}, storage, pool, 2, 5)
 	defer svc.Close(context.Background())
 	first, err := svc.StartJob(context.Background(), targetSource{"example.com"})
 	if err != nil {
@@ -100,7 +100,7 @@ func TestStartJobFinishes(t *testing.T) {
 	storage := NewStorage()
 	checker, _ := simulated.New(42, 0)
 	pool, _ := runner.New(2, time.Millisecond)
-	svc := service.New(checker, storage, pool)
+	svc := service.New(checker, storage, pool, 1, 5)
 	defer svc.Close(context.Background())
 	ctx, cancel := context.WithCancel(context.Background())
 	id, err := svc.StartJob(ctx, targetSource{"example.com", "example.org"})
@@ -122,7 +122,7 @@ func TestStartJobFinishes(t *testing.T) {
 func TestStartJobFailureIsFinalized(t *testing.T) {
 	storage := NewStorage()
 	pool, _ := runner.New(1, time.Millisecond)
-	svc := service.New(failingChecker{errors.New("checker failed")}, storage, pool)
+	svc := service.New(failingChecker{errors.New("checker failed")}, storage, pool, 1, 5)
 	defer svc.Close(context.Background())
 	id, err := svc.StartJob(context.Background(), targetSource{"example.com"})
 	if err != nil {
@@ -138,7 +138,7 @@ func TestCloseCancelsRunningJob(t *testing.T) {
 	storage := NewStorage()
 	pool, _ := runner.New(1, time.Millisecond)
 	started := make(chan struct{})
-	svc := service.New(waitingChecker{started}, storage, pool)
+	svc := service.New(waitingChecker{started}, storage, pool, 1, 5)
 	id, err := svc.StartJob(context.Background(), targetSource{"example.com"})
 	if err != nil {
 		t.Fatal(err)
@@ -166,7 +166,7 @@ func TestStartJobRejectsInvalidImport(t *testing.T) {
 	storage := NewStorage()
 	checker, _ := simulated.New(42, 0)
 	pool, _ := runner.New(1, time.Millisecond)
-	svc := service.New(checker, storage, pool)
+	svc := service.New(checker, storage, pool, 1, 5)
 	defer svc.Close(context.Background())
 	id, err := svc.StartJob(context.Background(), targetSource{"example.com", "https://bad.example"})
 	if err == nil {
@@ -190,7 +190,7 @@ func TestCloseCancelsImport(t *testing.T) {
 	storage := NewStorage()
 	checker, _ := simulated.New(42, 0)
 	pool, _ := runner.New(1, time.Millisecond)
-	svc := service.New(checker, storage, pool)
+	svc := service.New(checker, storage, pool, 1, 5)
 	started := make(chan struct{})
 	type result struct {
 		id  int64
@@ -240,7 +240,7 @@ func TestRequestCancellationDoesNotStopBackgroundJob(t *testing.T) {
 	storage := NewStorage()
 	pool, _ := runner.New(1, time.Millisecond)
 	checker := gatedChecker{started: make(chan struct{}), release: make(chan struct{})}
-	svc := service.New(checker, storage, pool)
+	svc := service.New(checker, storage, pool, 1, 5)
 	defer svc.Close(context.Background())
 	ctx, cancel := context.WithCancel(context.Background())
 	id, err := svc.StartJob(ctx, targetSource{"example.com"})
@@ -294,7 +294,7 @@ func TestStartJobStorageErrorStopsWorkersAndFailsJob(t *testing.T) {
 	checker := partiallyBlockedChecker{started: make(chan struct{}), stopped: make(chan struct{})}
 	storage.checkerStarted = checker.started
 	pool, _ := runner.New(2, time.Microsecond)
-	svc := service.New(checker, storage, pool)
+	svc := service.New(checker, storage, pool, 1, 5)
 	defer svc.Close(context.Background())
 	targets := make(targetSource, 101)
 	for i := range targets {
@@ -345,7 +345,7 @@ func TestCancellationIsNotOverwrittenByCompletion(t *testing.T) {
 	storage := &blockedCompletionStorage{Storage: NewStorage(), completeStarted: make(chan struct{}), allowComplete: make(chan struct{}), finalized: make(chan struct{})}
 	checker, _ := simulated.New(42, 0)
 	pool, _ := runner.New(1, time.Millisecond)
-	svc := service.New(checker, storage, pool)
+	svc := service.New(checker, storage, pool, 1, 5)
 	defer svc.Close(context.Background())
 	id, err := svc.StartJob(context.Background(), targetSource{"example.com"})
 	if err != nil {

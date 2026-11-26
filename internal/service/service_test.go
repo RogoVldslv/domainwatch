@@ -46,7 +46,7 @@ func TestCheckStreamSavesMeasurements(t *testing.T) {
 	}}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	if err := New(checker, storage, nil).checkStream(ctx, targets, pool, 0); err != nil {
+	if err := New(checker, storage, nil, 1, 5).checkStream(ctx, targets, pool, 0); err != nil {
 		t.Fatal(err)
 	}
 	if len(got) != count {
@@ -78,7 +78,7 @@ func TestCheckStreamReturnsCheckerError(t *testing.T) {
 	storage := writerTestStorage{save: func(context.Context, []domain.Measurement) error { t.Error("unexpected save"); return nil }}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	if err := New(checker, storage, nil).checkStream(ctx, targets, pool, 0); !errors.Is(err, want) {
+	if err := New(checker, storage, nil, 1, 5).checkStream(ctx, targets, pool, 0); !errors.Is(err, want) {
 		t.Fatalf("error = %v, want %v", err, want)
 	}
 }
@@ -97,7 +97,7 @@ func TestCheckStreamStorageErrorStopsWorkers(t *testing.T) {
 	})
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	if err := New(checker, storage, nil).checkStream(ctx, targets, pool, 0); !errors.Is(err, want) {
+	if err := New(checker, storage, nil, 1, 5).checkStream(ctx, targets, pool, 0); !errors.Is(err, want) {
 		t.Fatalf("error = %v, want %v", err, want)
 	}
 }
@@ -119,7 +119,7 @@ func TestCheckStreamCancellationStopsActiveCheck(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	done := make(chan error, 1)
-	go func() { done <- New(checker, storage, nil).checkStream(ctx, targets, pool, 0) }()
+	go func() { done <- New(checker, storage, nil, 1, 5).checkStream(ctx, targets, pool, 0) }()
 	select {
 	case <-started:
 	case <-time.After(3 * time.Second):
@@ -174,7 +174,7 @@ func TestCheckStreamStorageFailureUnblocksSender(t *testing.T) {
 	})
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	err := New(nil, storage, nil).checkStream(ctx, nil, pool, 0)
+	err := New(nil, storage, nil, 1, 5).checkStream(ctx, nil, pool, 0)
 	if !errors.Is(err, want) {
 		t.Fatalf("error = %v, want %v", err, want)
 	}

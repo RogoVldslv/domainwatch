@@ -21,7 +21,7 @@ func TestReady(t *testing.T) {
 				t.Error("ping has no deadline")
 			}
 			return nil
-		}}, nil)
+		}}, nil, 1, 5)
 		defer svc.cancel()
 		if err := svc.Ready(context.Background()); err != nil {
 			t.Fatal(err)
@@ -29,7 +29,7 @@ func TestReady(t *testing.T) {
 	})
 	t.Run("database unavailable", func(t *testing.T) {
 		want := errors.New("database unavailable")
-		svc := New(nil, readyTestStorage{ping: func(context.Context) error { return want }}, nil)
+		svc := New(nil, readyTestStorage{ping: func(context.Context) error { return want }}, nil, 1, 5)
 		defer svc.cancel()
 		if err := svc.Ready(context.Background()); !errors.Is(err, want) {
 			t.Fatalf("got %v, want %v", err, want)
@@ -41,7 +41,7 @@ func TestReady(t *testing.T) {
 			close(started)
 			<-ctx.Done()
 			return ctx.Err()
-		}}, nil)
+		}}, nil, 1, 5)
 		defer svc.cancel()
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
@@ -63,7 +63,7 @@ func TestReady(t *testing.T) {
 		}
 	})
 	t.Run("service stopped", func(t *testing.T) {
-		svc := New(nil, readyTestStorage{ping: func(context.Context) error { t.Error("unexpected ping"); return nil }}, nil)
+		svc := New(nil, readyTestStorage{ping: func(context.Context) error { t.Error("unexpected ping"); return nil }}, nil, 1, 5)
 		if err := svc.Close(context.Background()); err != nil {
 			t.Fatal(err)
 		}

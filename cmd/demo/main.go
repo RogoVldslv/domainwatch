@@ -34,7 +34,7 @@ func main() {
 		log.Fatal(err)
 	}
 	storage := NewStorage()
-	svc := service.New(checker, storage, pool)
+	svc := service.New(checker, storage, pool, 1, 5)
 	defer svc.Close(context.Background())
 	jobID, err := svc.StartJob(context.Background(), targetSource{"example.com", "example.org"})
 	if err != nil {

@@ -11,6 +11,7 @@ import (
 type Config struct {
 	MaxParallelJobs int `json:"max_parallel_jobs"`
 	WorkersPerJob   int `json:"workers_per_job"`
+	MaxQueuedJobs   int `json:"max_queued_jobs"`
 }
 
 func Load(path string) (Config, error) {
@@ -29,8 +30,8 @@ func Load(path string) (Config, error) {
 	if err := decoder.Decode(&extra); !errors.Is(err, io.EOF) {
 		return cfg, errors.New("config must contain exactly one JSON object")
 	}
-	if cfg.MaxParallelJobs <= 0 || cfg.WorkersPerJob <= 0 {
-		return cfg, errors.New("config: max_parallel_jobs and workers_per_job must be positive")
+	if cfg.MaxParallelJobs <= 0 || cfg.WorkersPerJob <= 0 || cfg.MaxQueuedJobs <= 0 {
+		return cfg, errors.New("config: all params must be positive")
 	}
 	return cfg, nil
 }

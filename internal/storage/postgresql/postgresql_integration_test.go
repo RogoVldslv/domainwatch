@@ -351,7 +351,7 @@ func TestPostgresStartJob(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc := service.New(checker, s, pool)
+	svc := service.New(checker, s, pool, 1, 5)
 	defer svc.Close(context.Background())
 	id, err := svc.StartJob(ctx, repeatedTargetSource{count: 205})
 	if err != nil {
@@ -413,7 +413,7 @@ func TestPostgresInvalidImportDoesNotQueue(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc := service.New(checker, s, runnerPool)
+	svc := service.New(checker, s, runnerPool, 1, 5)
 	defer svc.Close(context.Background())
 	id, err := svc.StartJob(ctx, invalidImportSource{})
 	if err == nil {

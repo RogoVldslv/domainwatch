@@ -59,7 +59,7 @@ func TestRunStoredJobReadsPagesAndSavesResults(t *testing.T) {
 	pool, _ := runner.New(4, time.Microsecond)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	if err := New(checker, storage, nil).runStoredJob(ctx, 42, pool); err != nil {
+	if err := New(checker, storage, nil, 1, 5).runStoredJob(ctx, 42, pool); err != nil {
 		t.Fatal(err)
 	}
 	if !storage.completed || storage.failed || len(saved) != 105 || len(cursors) != 2 || cursors[0] != 0 || cursors[1] != 100 {
@@ -87,7 +87,7 @@ func TestRunStoredJobReadErrorFailsJob(t *testing.T) {
 	pool, _ := runner.New(1, time.Millisecond)
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	err := New(checker, storage, nil).runStoredJob(ctx, 42, pool)
+	err := New(checker, storage, nil, 1, 5).runStoredJob(ctx, 42, pool)
 	if !errors.Is(err, want) || !storage.failed || storage.completed {
 		t.Fatalf("error=%v failed=%v completed=%v", err, storage.failed, storage.completed)
 	}
@@ -97,7 +97,7 @@ func TestSendStoredTargetsRejectsInvalidPage(t *testing.T) {
 	storage := &storedJobTestStorage{getPage: func(context.Context, int64, int64, int) ([]domain.Target, error) {
 		return []domain.Target{{JobID: 42, Seq: 2}, {JobID: 42, Seq: 1}}, nil
 	}}
-	err := New(nil, storage, nil).sendStoredTargets(context.Background(), 42, make(chan domain.Target, 2))
+	err := New(nil, storage, nil, 1, 5).sendStoredTargets(context.Background(), 42, make(chan domain.Target, 2))
 	if err == nil {
 		t.Fatal("expected page order error")
 	}

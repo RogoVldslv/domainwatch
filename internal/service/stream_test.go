@@ -29,7 +29,7 @@ func TestCheckStreamNormalizesAndPreservesDuplicates(t *testing.T) {
 		}
 		return nil
 	}}
-	if err := New(checker, storage, nil).checkStream(ctx, targets, pool, 0); err != nil {
+	if err := New(checker, storage, nil, 1, 5).checkStream(ctx, targets, pool, 0); err != nil {
 		t.Fatal(err)
 	}
 	for seq, m := range got {
@@ -57,7 +57,7 @@ func TestCheckStreamRejectsInvalidStoredDomain(t *testing.T) {
 	storage := writerTestStorage{save: func(context.Context, []domain.Measurement) error { t.Error("unexpected save"); return nil }}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	if err := New(checker, storage, nil).checkStream(ctx, targets, pool, 42); err == nil {
+	if err := New(checker, storage, nil, 1, 5).checkStream(ctx, targets, pool, 42); err == nil {
 		t.Fatal("expected invalid domain error")
 	}
 }

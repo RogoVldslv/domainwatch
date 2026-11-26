@@ -50,7 +50,7 @@ func TestLoadTargetsSavesCompleteInput(t *testing.T) {
 	}}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	if err := New(nil, storage, nil).loadTargets(ctx, 42, testTargetSource{count: 237, jobID: 42}); err != nil {
+	if err := New(nil, storage, nil, 1, 5).loadTargets(ctx, 42, testTargetSource{count: 237, jobID: 42}); err != nil {
 		t.Fatal(err)
 	}
 	if len(saved) != 237 || len(sizes) != 3 || sizes[0] != 100 || sizes[1] != 100 || sizes[2] != 37 {
@@ -75,7 +75,7 @@ func TestLoadTargetsReturnsSourceError(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 	source := testTargetSource{count: 100, jobID: 42, err: want, waitBeforeReturn: batchSaved}
-	err := New(nil, storage, nil).loadTargets(ctx, 42, source)
+	err := New(nil, storage, nil, 1, 5).loadTargets(ctx, 42, source)
 	if !errors.Is(err, want) {
 		t.Fatalf("error = %v, want %v", err, want)
 	}
@@ -91,7 +91,7 @@ func TestLoadTargetsStorageErrorStopsSource(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 	source := testTargetSource{count: 1000, jobID: 42, stopped: stopped}
-	err := New(nil, storage, nil).loadTargets(ctx, 42, source)
+	err := New(nil, storage, nil, 1, 5).loadTargets(ctx, 42, source)
 	if !errors.Is(err, want) {
 		t.Fatalf("error = %v, want %v", err, want)
 	}
@@ -122,7 +122,7 @@ func TestLoadTargetsFinishesOnlyAfterSuccess(t *testing.T) {
 			}
 			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 			defer cancel()
-			err := New(nil, storage, nil).loadTargets(ctx, 42, testTargetSource{jobID: 42, err: sourceErr})
+			err := New(nil, storage, nil, 1, 5).loadTargets(ctx, 42, testTargetSource{jobID: 42, err: sourceErr})
 			if !errors.Is(err, sourceErr) || finished != (sourceErr == nil) {
 				t.Fatalf("error = %v, finished = %v", err, finished)
 			}
@@ -170,7 +170,7 @@ func TestLoadTargetsFinalizesFailedImport(t *testing.T) {
 			return nil
 		},
 	}
-	err := New(nil, storage, nil).loadTargets(context.Background(), 42, testTargetSource{jobID: 42, err: want})
+	err := New(nil, storage, nil, 1, 5).loadTargets(context.Background(), 42, testTargetSource{jobID: 42, err: want})
 	if !errors.Is(err, want) || !finished || queued {
 		t.Fatalf("error = %v, finished = %v, queued = %v", err, finished, queued)
 	}
@@ -197,7 +197,7 @@ func TestLoadTargetsStorageErrorFinalizesAndStopsSource(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	err := New(nil, storage, nil).loadTargets(ctx, 42, testTargetSource{count: 1000, jobID: 42, stopped: stopped})
+	err := New(nil, storage, nil, 1, 5).loadTargets(ctx, 42, testTargetSource{count: 1000, jobID: 42, stopped: stopped})
 	if !errors.Is(err, want) || !finished {
 		t.Fatalf("error = %v, finished = %v", err, finished)
 	}
@@ -225,7 +225,9 @@ func TestLoadTargetsCancellationUsesCleanupContext(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	done := make(chan error, 1)
-	go func() { done <- New(nil, storage, nil).loadTargets(ctx, 42, waitingTargetSource{started: started}) }()
+	go func() {
+		done <- New(nil, storage, nil, 1, 5).loadTargets(ctx, 42, waitingTargetSource{started: started})
+	}()
 	select {
 	case <-started:
 	case <-time.After(3 * time.Second):
@@ -256,7 +258,7 @@ func TestLoadTargetsPreservesSourceAndFinalizationErrors(t *testing.T) {
 			return nil
 		},
 	}
-	err := New(nil, storage, nil).loadTargets(context.Background(), 42, testTargetSource{jobID: 42, err: readErr})
+	err := New(nil, storage, nil, 1, 5).loadTargets(context.Background(), 42, testTargetSource{jobID: 42, err: readErr})
 	if !errors.Is(err, readErr) || !errors.Is(err, finishErr) || status != domain.JobCanceled {
 		t.Fatalf("error = %v, status = %s", err, status)
 	}
@@ -287,7 +289,7 @@ func TestLoadTargetsFinishImportErrorBeforeCommit(t *testing.T) {
 			return nil
 		},
 	}
-	err := New(nil, storage, nil).loadTargets(context.Background(), 42, testTargetSource{jobID: 42})
+	err := New(nil, storage, nil, 1, 5).loadTargets(context.Background(), 42, testTargetSource{jobID: 42})
 	if !errors.Is(err, commitErr) || status != domain.JobFailed {
 		t.Fatalf("error = %v, status = %s", err, status)
 	}
@@ -313,7 +315,7 @@ func TestLoadTargetsFinishImportErrorAfterCommit(t *testing.T) {
 		},
 		getJob: func(context.Context, int64) (domain.Job, error) { return domain.Job{Status: status}, nil },
 	}
-	err := New(nil, storage, nil).loadTargets(context.Background(), 42, testTargetSource{jobID: 42})
+	err := New(nil, storage, nil, 1, 5).loadTargets(context.Background(), 42, testTargetSource{jobID: 42})
 	if !errors.Is(err, commitErr) || !errors.Is(err, conflictErr) || status != domain.JobQueued {
 		t.Fatalf("error = %v, status = %s", err, status)
 	}
@@ -333,7 +335,7 @@ func TestLoadTargetsFinishImportErrorStatusUnavailable(t *testing.T) {
 		},
 		getJob: func(context.Context, int64) (domain.Job, error) { return domain.Job{}, readErr },
 	}
-	err := New(nil, storage, nil).loadTargets(context.Background(), 42, testTargetSource{jobID: 42})
+	err := New(nil, storage, nil, 1, 5).loadTargets(context.Background(), 42, testTargetSource{jobID: 42})
 	if !errors.Is(err, commitErr) || !errors.Is(err, finishErr) || !errors.Is(err, readErr) {
 		t.Fatalf("error = %v", err)
 	}
@@ -360,7 +362,7 @@ func TestLoadTargetsCancelledDuringCompletionFinalizes(t *testing.T) {
 			return nil
 		},
 	}
-	err := New(nil, storage, nil).loadTargets(ctx, 42, cancelBeforeReturnSource{cancel: cancel})
+	err := New(nil, storage, nil, 1, 5).loadTargets(ctx, 42, cancelBeforeReturnSource{cancel: cancel})
 	if !errors.Is(err, context.Canceled) || !finished {
 		t.Fatalf("error = %v, finished = %v", err, finished)
 	}
@@ -399,7 +401,7 @@ func TestLoadTargetsRejectsInvalidDomainAfterSavedBatch(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	err := New(nil, storage, nil).loadTargets(ctx, 42, invalidTargetSource{jobID: 42})
+	err := New(nil, storage, nil, 1, 5).loadTargets(ctx, 42, invalidTargetSource{jobID: 42})
 	if err == nil || !strings.Contains(err.Error(), "seq 101") || !failed || queued || saved != 100 {
 		t.Fatalf("error=%v failed=%v queued=%v saved=%d", err, failed, queued, saved)
 	}
@@ -412,7 +414,7 @@ func TestImportTargetsNormalizesDomainsBeforeSave(t *testing.T) {
 	input <- domain.Target{JobID: 42, Seq: 1, Domain: " Example.COM. "}
 	input <- domain.Target{JobID: 42, Seq: 2, Domain: "пример.рф"}
 	close(input)
-	if err := New(nil, storage, nil).importTargets(context.Background(), 42, input); err != nil {
+	if err := New(nil, storage, nil, 1, 5).importTargets(context.Background(), 42, input); err != nil {
 		t.Fatal(err)
 	}
 	if len(saved) != 2 || saved[0].Domain != "example.com" || saved[1].Domain != "xn--e1afmkfd.xn--p1ai" {

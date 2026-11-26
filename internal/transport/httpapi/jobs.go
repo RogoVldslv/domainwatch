@@ -193,6 +193,8 @@ func (h *Handler) createJob(w http.ResponseWriter, r *http.Request) {
 			status, message = http.StatusRequestEntityTooLarge, "request too large"
 		} else if errors.Is(err, errInvalidNDJSON) || errors.Is(err, domain.ErrInvalidDomain) || errors.Is(err, errInvalidJSON) {
 			status, message = http.StatusBadRequest, "invalid input"
+		} else if errors.Is(err, domain.ErrQueueFull) {
+			status, message = http.StatusServiceUnavailable, "job queue is full"
 		} else {
 			slog.Error("failed to start job", "job_id", jobID, "error", err)
 		}
