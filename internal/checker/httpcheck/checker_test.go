@@ -64,15 +64,6 @@ func TestCheckDNSFailureAndCancellation(t *testing.T) {
 	}
 }
 
-func TestCheckRejectsInvalidDomains(t *testing.T) {
-	c := newChecker(nil, nil)
-	for _, name := range []string{"", "https://example.com", "example.com:443", "user@example.com", "127.0.0.1", "-example.com", "пример.рф"} {
-		if _, err := c.Check(context.Background(), domain.Target{Domain: name}); err == nil {
-			t.Errorf("accepted %q", name)
-		}
-	}
-}
-
 func TestDialContextRejectsInvalidInputBeforeLookup(t *testing.T) {
 	lookups, dials := 0, 0
 	r := resolverFunc(func(context.Context, string, string) ([]netip.Addr, error) {

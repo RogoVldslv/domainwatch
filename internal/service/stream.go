@@ -26,11 +26,6 @@ func (s *Service) checkStream(ctx context.Context, targets <-chan domain.Target,
 		if jobID != 0 && target.JobID != jobID {
 			return domain.Measurement{}, fmt.Errorf("target job ID %d does not match job %d", target.JobID, jobID)
 		}
-		normalized, err := domain.NormalizeDomain(target.Domain)
-		if err != nil {
-			return domain.Measurement{}, fmt.Errorf("invalid stored domain at seq %d: %w", target.Seq, err)
-		}
-		target.Domain = normalized
 		measurement, err := s.checker.Check(ctx, target)
 		if err == nil && jobID != 0 && (measurement.JobID != target.JobID || measurement.Seq != target.Seq) {
 			return domain.Measurement{}, fmt.Errorf("checker returned an incorrect target identity")

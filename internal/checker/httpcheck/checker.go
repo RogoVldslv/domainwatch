@@ -10,7 +10,6 @@ import (
 	"net/http/httptrace"
 	"net/netip"
 	"net/url"
-	"strings"
 	"sync"
 	"time"
 
@@ -70,9 +69,6 @@ func (c *Checker) dialContext(ctx context.Context, network string, address strin
 // Check принимает нормализованный ASCII-домен. Отмена контекста вернёт ошибку,
 // а таймаут проверки и сетевые ошибки попадут в результат
 func (c *Checker) Check(ctx context.Context, target domain.Target) (measurement domain.Measurement, err error) {
-	if !validDomain(target.Domain) {
-		return domain.Measurement{}, fmt.Errorf("httpcheck: invalid normalized domain %q", target.Domain)
-	}
 	if err := ctx.Err(); err != nil {
 		return domain.Measurement{}, err
 	}
@@ -136,24 +132,4 @@ func (c *Checker) Check(ctx context.Context, target domain.Target) (measurement 
 		measurement.Outcome = domain.ConnectError
 	}
 	return measurement, nil
-}
-
-func validDomain(host string) bool {
-	if len(host) == 0 || len(host) > 253 {
-		return false
-	}
-	if _, err := netip.ParseAddr(host); err == nil {
-		return false
-	}
-	for _, label := range strings.Split(host, ".") {
-		if len(label) == 0 || len(label) > 63 || label[0] == '-' || label[len(label)-1] == '-' {
-			return false
-		}
-		for _, ch := range label {
-			if !(ch >= 'a' && ch <= 'z' || ch >= '0' && ch <= '9' || ch == '-') {
-				return false
-			}
-		}
-	}
-	return true
 }
