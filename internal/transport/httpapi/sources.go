@@ -12,7 +12,7 @@ import (
 )
 
 const maxLineBytes = 4096
-const maxNDSJONDomains = 100000
+const maxNDJSONDomains = 100000
 const maxJSONDomains = 20
 
 type ndjsonSource struct {
@@ -30,7 +30,7 @@ func (s *ndjsonSource) ReadTargets(ctx context.Context, output chan<- domain.Tar
 		if len(scanner.Bytes()) > maxLineBytes {
 			return fmt.Errorf("%w: line %d is too long", errInvalidNDJSON, i+1)
 		}
-		if i >= maxNDSJONDomains {
+		if i >= maxNDJSONDomains {
 			return fmt.Errorf("%w: too many domains", errInvalidNDJSON)
 		}
 		var item struct {

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"domainwatch/internal/domain"
+
 	"golang.org/x/sync/errgroup"
 )
 
@@ -29,10 +30,11 @@ func (s *Service) runStoredJob(ctx context.Context, jobID int64, runner Runner) 
 	targets := make(chan domain.Target, 100)
 	group, groupCtx := errgroup.WithContext(ctx)
 	group.Go(func() error {
+		defer close(targets)
 		if err := s.sendStoredTargets(groupCtx, jobID, targets); err != nil {
 			return err
 		}
-		close(targets)
+
 		return nil
 	})
 	group.Go(func() error { return s.checkStream(groupCtx, targets, runner, jobID) })

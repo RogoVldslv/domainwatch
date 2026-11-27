@@ -37,10 +37,11 @@ func (s *Service) checkStream(ctx context.Context, targets <-chan domain.Target,
 	group, groupCtx := errgroup.WithContext(ctx)
 
 	group.Go(func() error {
+		defer close(outputCh)
 		if err := runner.Run(groupCtx, targets, outputCh, check); err != nil {
 			return err
 		}
-		close(outputCh)
+
 		return nil
 	})
 
